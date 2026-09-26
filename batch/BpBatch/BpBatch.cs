@@ -6,6 +6,7 @@
 // 选项:
 //   /out <目录>     输出根目录（缺省 <DWG目录>\BP_OUT，每个 DWG 一个同名子目录）
 //   /scale <n>      全局比例分母（缺省 100，写入 USERS1）
+//   /format <名>    输出格式 pdf/dwf/jpg/png/plt/eps（缺省 pdf，写入 USERS5）
 //   /parallel <n>   并发数 1-4（缺省 1=串行；>1 时每进程占用一个 AutoCAD 授权）
 //   /sample <n>     试跑模式：只出前 n 个 DWG 供人工核验，结束后退出码 42；
 //                   核验通过后去掉 /sample 重跑即续全量（已完成的 DWG 自动跳过）
@@ -39,7 +40,7 @@ namespace BpBatch
             public string Reason;      // 失败原因（null=成功）
         }
 
-        static string Acad, Plugin, OutRoot, LogDir, TmpRoot, StatusRoot;
+        static string Acad, Plugin, OutRoot, LogDir, TmpRoot, StatusRoot, Format = "pdf";
         static int Scale = 100, TimeoutSec = 900;
 
         static int Main(string[] args)
@@ -62,6 +63,7 @@ namespace BpBatch
                 {
                     case "/out": OutRoot = next; i++; break;
                     case "/scale": int.TryParse(next, out Scale); if (Scale < 1) Scale = 100; i++; break;
+                    case "/format": Format = next != null ? next.Trim().ToLowerInvariant() : "pdf"; i++; break;
                     case "/parallel": int.TryParse(next, out parallel); i++; break;
                     case "/sample": int.TryParse(next, out sample); i++; break;
                     case "/merge": merge = true; break;
@@ -159,7 +161,12 @@ namespace BpBatch
             try { Directory.Delete(TmpRoot, true); } catch { }
             try { Directory.Delete(StatusRoot, true); } catch { }
 
-            // ---------- 全局合并（PdfSharp，两级书签） ----------
+            // ---------- 全局合并（PdfSharp，两级书签；仅 PDF 格式） ----------
+            if (merge && Format != "pdf")
+            {
+                Console.WriteLine("[note] /merge 仅 PDF 格式支持，本次 " + Format.ToUpperInvariant() + " 按逐页输出");
+                merge = false;
+            }
             if (merge)
             {
                 string mergedPath = Path.Combine(OutRoot, "全部合并.pdf");
@@ -204,6 +211,7 @@ namespace BpBatch
                 "(setvar \"secureload\" 0)\r\n" +
                 "(setvar \"filedia\" 0)\r\n" +
                 "(setvar \"users1\" \"" + Scale + "\")\r\n" +
+                "(setvar \"users5\" \"" + Format + "\")\r\n" +
                 "(setvar \"users2\" \"" + u2 + "\")\r\n" +
                 "(command \"_.netload\" \"" + dll + "\")\r\n" +
                 "_.quit _y\r\n", new UTF8Encoding(false));

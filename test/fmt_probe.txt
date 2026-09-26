@@ -1,0 +1,12 @@
+﻿=== DWF6 ePlot.pc3 -> C:\Users\hwdem\.zcode\workspace\default\batchplot-plugin\test\probe_DWF6dwf6.dwf
+  medias=44 first=ISO_A0_(841.00_x_1189.00_MM)
+  exists=True size=5971
+=== DWFx ePlot (XPS Compatible).pc3 -> C:\Users\hwdem\.zcode\workspace\default\batchplot-plugin\test\probe_DWFxdwfx.xps
+  medias=44 first=ISO_A0_(841.00_x_1189.00_MM)
+  FAIL ePlotAlreadyStarted
+=== AutoCAD PDF (General Documentation).pc3 -> C:\Users\hwdem\.zcode\workspace\default\batchplot-plugin\test\probe_AutoCAD.bin
+  medias=43 first=ISO_A0_(841.00_x_1189.00_MM)
+  FAIL ePlotAlreadyStarted
+=== PublishToWeb JPG.pc3 -> C:\Users\hwdem\.zcode\workspace\default\batchplot-plugin\test\probe_PublishToWeb.bin
+  medias=14 first=Sun_Hi-Res_(1280.00_x_1600.00_Pixels)
+  FAIL ePlotAlreadyStarted

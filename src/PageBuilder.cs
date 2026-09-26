@@ -62,9 +62,11 @@ namespace BpPlot
         }
 
         // ---------- 单页设置构建（选纸+窗口+比例+校验；不含引擎提交） ----------
+        // rasterMedia：光栅设备（像素纸型）——纸型单位必须用 Pixels 且走布满
+        //（像素纸型下 SetPlotPaperUnits(Millimeters) 会 eInvalidInput，实测）
         public static PlotInfo Build(PlotSettingsValidator val,
             Layout lay, FrameInfo f, int scale, List<Media> medias, Document doc, string ctb, double margin,
-            string device,
+            string device, bool rasterMedia,
             out string mediaUsed, out double paperW, out double paperH, out double trueW, out double trueH,
             out int rotUsed)
         {
@@ -100,6 +102,7 @@ namespace BpPlot
                 else if (!exact)
                     doc.Editor.WriteMessage("  [note] 图框超出最大纸张(" + best.CanonicalName + ")，按布满缩小输出\n");
                 if (margin < 0) exact = false;   // 负留白语义=固定纸张调比例
+                if (rasterMedia) exact = false;  // 光栅：像素纸无精确 1:n 物理比例语义，统一布满
 
                 paperW = best.W; paperH = best.H; trueW = nw; trueH = nh;
                 rotUsed = rot;
@@ -122,7 +125,7 @@ namespace BpPlot
                 step = "SetPlotCentered";
                 val.SetPlotCentered(po, true);
                 step = "SetPlotPaperUnits";
-                val.SetPlotPaperUnits(po, PlotPaperUnit.Millimeters);
+                val.SetPlotPaperUnits(po, rasterMedia ? PlotPaperUnit.Pixels : PlotPaperUnit.Millimeters);
                 if (exact)
                 {
                     StdScaleType sst;
@@ -216,16 +219,32 @@ namespace BpPlot
         // ---------- 纸张表 ----------
         static readonly Regex MediaRx = new Regex(@"(\d+(?:\.\d+)?)_x_(\d+(?:\.\d+)?)");
 
-        // 毫米纸型名 → Media（形如 "...(594.00_x_841.00MM)"）；光栅像素纸型由 P2 光栅档案另行折算
+        // 毫米纸型名 → Media（形如 "...(594.00_x_841.00MM)"）。
+        // 光栅设备（PublishToWeb JPG/PNG）纸型是像素名 "...(800.00_x_600.00_Pixels)"：
+        // 按 96dpi 折算成虚拟 mm 参与"最小可容纸张"选择（只影响相对尺寸/横竖，
+        // 不影响输出像素量；光栅不裁切，"任意尺寸纸张"对光栅不成立）。
         public static Media ParseMedia(string name)
         {
-            if (name == null || !name.ToUpperInvariant().EndsWith("MM)")) return null;
+            if (name == null) return null;
+            string upper = name.ToUpperInvariant();
             Match m = MediaRx.Match(name);
             if (!m.Success) return null;
+            double w = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+            double h = double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+            if (upper.Contains("_PIXELS)"))
+            {
+                const double DpiVirtual = 96.0;
+                w = w / DpiVirtual * 25.4;
+                h = h / DpiVirtual * 25.4;
+            }
+            else if (!upper.EndsWith("MM)"))
+            {
+                return null;   // 英寸等其它口径纸型不参与（毫米口径保证精确比例语义）
+            }
             Media md = new Media();
             md.CanonicalName = name;
-            md.W = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
-            md.H = double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+            md.W = w;
+            md.H = h;
             return md;
         }
 

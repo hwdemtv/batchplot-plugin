@@ -1,0 +1,3 @@
+(setvar "filedia" 0)
+(command "_.netload" "C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/probe_bisect.dll")
+_.quit _y

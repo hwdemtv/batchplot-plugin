@@ -1,0 +1,21 @@
+(setvar "filedia" 0)
+_.-plot _y
+
+DWF6 ePlot.pc3
+
+_m
+_p
+
+_w
+0,0
+59400,84100
+1=100
+_c
+_y
+monochrome.ctb
+_y
+
+C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/out_p2_dwf/test_plot.dwf
+_n
+_y
+_.quit _y

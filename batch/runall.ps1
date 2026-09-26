@@ -7,7 +7,8 @@ param(
     [string]$Out,
     [int]$Scale = 100,
     [string]$Acad,
-    [string]$Plugin
+    [string]$Plugin,
+    [string]$Format = 'pdf'
 )
 $ErrorActionPreference = 'Continue'
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -72,6 +73,7 @@ foreach ($dwg in $dwgs) {
         '(setvar "secureload" 0)'
         '(setvar "filedia" 0)'
         "(setvar `"users1`" `"$Scale`")"
+        "(setvar `"users5`" `"$Format`")"
         "(setvar `"users2`" `"$u2`")"
         "(command `"_.netload`" `"$dll`")"
         '_.quit _y'

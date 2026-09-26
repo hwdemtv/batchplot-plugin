@@ -684,7 +684,7 @@ namespace BpPlot
                     Layout lay = (Layout)tr.GetObject(layId, OpenMode.ForRead);
                     string mediaUsed; double paperW, paperH, trueW, trueH; int rotUsed;
                     pi = PageBuilder.Build(val, lay, f, scale, medias, doc, ctb, 0,
-                        FormatProfiles.PdfDevice,
+                        FormatProfiles.PdfDevice, false,
                         out mediaUsed, out paperW, out paperH, out trueW, out trueH, out rotUsed);
                     tr.Commit();
                     log(string.Format("BuildPage OK: 纸张={0} 旋转={1}° 比例=1:{2} 图幅={3}x{4}mm 落纸={5}x{6}mm",

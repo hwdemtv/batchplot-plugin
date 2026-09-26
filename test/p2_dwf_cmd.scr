@@ -1,0 +1,7 @@
+(setvar "secureload" 0)
+(setvar "filedia" 0)
+(setvar "users1" "100")
+(setvar "users5" "dwf")
+(setvar "users2" "C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/out_p2_dwf")
+BPLOTAUTO
+_.quit _y

@@ -37,6 +37,13 @@ namespace BpPlot
             double margin = job.Margin;
             bool merge = job.Merge;
             FormatProfile prof = FormatProfiles.Get(job.Format);
+            if (merge && job.Format != OutputFormat.Pdf)
+            {
+                // PdfSharp 只认 PDF；DWF/光栅/PLT/EPS 逐页输出
+                ed.WriteMessage("\n[note] 合成单文件仅 PDF 格式支持，本次 " + prof.Ext.ToUpperInvariant()
+                    + " 按逐页输出\n");
+                merge = false;
+            }
 
             object oldBg = null;
             try
@@ -55,6 +62,9 @@ namespace BpPlot
             FrameTemplate.SortFrames(frames);
             if (outDir == null || outDir.Trim().Length == 0)
                 outDir = DefaultOutDir(doc.Database, "PDF_OUT");
+            // 规范化路径：脚本/USERS2 常用正斜杠（C:/dir），DWF 写出器不认正斜杠文件路径
+            // （PDF/CSV 各自的 IO 无此问题）；统一转回 Windows 反斜杠形式
+            try { outDir = Path.GetFullPath(outDir.Trim()); } catch { }
             ed.WriteMessage(string.Format("\nBPLOT v{0}: {1} 个图框，比例 1:{2}{3}{4}{5}，输出 {6}\n",
                 BpVersion.Number, frames.Count, scale, mono ? "，黑白" : "，彩色",
                 margin != 0 ? "，留白" + margin.ToString("0.##") + "mm" : "",
@@ -62,6 +72,7 @@ namespace BpPlot
 
             int ok = 0, fail = 0;
             List<string[]> csvRows = new List<string[]>();
+            var pages = new List<object[]>();   // 提升作用域：EndPlot 后的落盘校验也要读
 
             PlotEngine pe = null;
             try
@@ -87,7 +98,8 @@ namespace BpPlot
                         medias = PageBuilder.ParseMediaList(val.GetCanonicalMediaNameList(probe));
                     }
                     if (medias.Count == 0)
-                        throw new System.Exception("打印设备 " + prof.Device + " 无可用毫米纸张");
+                        throw new System.Exception("打印设备 " + prof.Device + " 无可用毫米/像素纸型"
+                            + (prof.StockDevice ? "" : "（该设备非 AutoCAD 出厂自带，可用 ADDAPLOTTER 向导自建或改用 PDF/DWF/JPG/PNG）"));
 
                     string ctb = mono ? PageBuilder.FindCtb(val) : null;
                     if (mono)
@@ -112,7 +124,6 @@ namespace BpPlot
                     }
 
                     // 阶段一：逐框构建页面设置（跳过窗口内无可见内容的空图框）
-                    var pages = new List<object[]>();
                     int seq = 0;
                     foreach (FrameInfo f in frames)
                     {
@@ -141,7 +152,7 @@ namespace BpPlot
                             double paperW, paperH, trueW, trueH;
                             int rotUsed;
                             PlotInfo pi = PageBuilder.Build(val, lay, f, fscale, medias, doc, ctb, margin,
-                                prof.Device,
+                                prof.Device, prof.Raster,
                                 out mediaUsed, out paperW, out paperH, out trueW, out trueH, out rotUsed);
                             string csvName = merge ? ("#第" + (pages.Count + 1) + "页") : (uniq + "." + prof.Ext);
                             // 仅当"纸张大于内容超过 0.5mm"才需要裁切：
@@ -234,6 +245,24 @@ namespace BpPlot
                 if (pe != null)
                 {
                     try { pe.EndPlot(null); } catch { }
+                }
+            }
+
+            // 非 PDF 格式落盘校验：引擎报告 OK 不代表写出器真落了盘（本机 AutoCAD 2023 的
+            // DWF6 写出器在"加载即出图"脚本上下文下观察到不落盘）；缺文件如实改记 FAIL
+            if (prof.Ext != "pdf" && pages.Count > 0)
+            {
+                foreach (object[] p in pages)
+                {
+                    if (((string[])p[3])[6] != "OK") continue;
+                    string file = Path.Combine(outDir, (string)p[1] + "." + prof.Ext);
+                    if (!File.Exists(file))
+                    {
+                        fail++; ok--;
+                        ((string[])p[3])[6] = "FAIL";
+                        ed.WriteMessage("  [落盘失败] " + (string)p[2]
+                            + "：引擎报告成功但文件未生成（该设备在脚本上下文的已知限制），建议改用 PDF 或界面模式\n");
+                    }
                 }
             }
 
