@@ -1,0 +1,274 @@
+// PlotRunner.cs — M3/M4 三阶段出图管线（M0 拆分自 BPPlot.cs）
+// 阶段一：逐框构建页面设置（空窗跳过）；阶段二：逐框出图；阶段三：裁切 + 合并。
+// 目录导出走 SheetIndex（CSV + Excel）。
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Autodesk.AutoCAD.ApplicationServices;
+using Autodesk.AutoCAD.DatabaseServices;
+using Autodesk.AutoCAD.EditorInput;
+using Autodesk.AutoCAD.PlottingServices;
+
+namespace BpPlot
+{
+    // 一次出图任务的全部参数（对话框 OK 后 / 自动命令组装）
+    public class PlotJob
+    {
+        public List<FrameInfo> Frames;
+        public int GlobalScale = 100;
+        public string OutDir;
+        public bool Mono = true;
+        public double Margin;
+        public bool Merge;
+        public OutputFormat Format = OutputFormat.Pdf;
+    }
+
+    public static class PlotRunner
+    {
+        // ---------- 批量出图核心（BPLOT/BPLOTAUTO/BP1/BPLOTMERGE 共用） ----------
+        public static void Plot(Document doc, PlotJob job)
+        {
+            Editor ed = doc.Editor;
+            List<FrameInfo> frames = job.Frames;
+            int scale = job.GlobalScale;
+            string outDir = job.OutDir;
+            bool mono = job.Mono;
+            double margin = job.Margin;
+            bool merge = job.Merge;
+            FormatProfile prof = FormatProfiles.Get(job.Format);
+
+            object oldBg = null;
+            try
+            {
+                oldBg = Application.GetSystemVariable("BACKGROUNDPLOT");
+                Application.SetSystemVariable("BACKGROUNDPLOT", 0);
+            }
+            catch { }
+
+            int beforeDedupe = frames.Count;
+            FrameCollector.DropContained(frames);
+            if (frames.Count < beforeDedupe)
+                ed.WriteMessage("\nBPLOT: 剔除包含/重复图框 " + (beforeDedupe - frames.Count)
+                    + " 个，实际出图 " + frames.Count + " 个\n");
+            // 出图顺序：模板 sortPriority → 图号自然排序（A2 < A10）
+            FrameTemplate.SortFrames(frames);
+            if (outDir == null || outDir.Trim().Length == 0)
+                outDir = DefaultOutDir(doc.Database, "PDF_OUT");
+            ed.WriteMessage(string.Format("\nBPLOT v{0}: {1} 个图框，比例 1:{2}{3}{4}{5}，输出 {6}\n",
+                BpVersion.Number, frames.Count, scale, mono ? "，黑白" : "，彩色",
+                margin != 0 ? "，留白" + margin.ToString("0.##") + "mm" : "",
+                merge ? "，合成单" + prof.Ext.ToUpperInvariant() : "", outDir));
+
+            int ok = 0, fail = 0;
+            List<string[]> csvRows = new List<string[]>();
+
+            PlotEngine pe = null;
+            try
+            {
+                Directory.CreateDirectory(outDir);
+                pe = PlotFactory.CreatePublishEngine();
+                pe.BeginPlot(null, null);
+
+                using (Transaction tr = doc.Database.TransactionManager.StartTransaction())
+                {
+                    ObjectId layId = LayoutManager.Current.GetLayoutId("Model");
+                    Layout lay = tr.GetObject(layId, OpenMode.ForWrite) as Layout;
+                    if (lay == null)
+                        throw new System.Exception("无法打开 Model 布局");
+
+                    PlotSettingsValidator val = PlotSettingsValidator.Current;
+
+                    // 设备 + 可用纸张表（只取一次，用 detached 对象探测）
+                    List<Media> medias;
+                    using (PlotSettings probe = new PlotSettings(true))
+                    {
+                        val.SetPlotConfigurationName(probe, prof.Device, null);
+                        medias = PageBuilder.ParseMediaList(val.GetCanonicalMediaNameList(probe));
+                    }
+                    if (medias.Count == 0)
+                        throw new System.Exception("打印设备 " + prof.Device + " 无可用毫米纸张");
+
+                    string ctb = mono ? PageBuilder.FindCtb(val) : null;
+                    if (mono)
+                        ed.WriteMessage(ctb != null
+                            ? "黑白打印样式: " + ctb + "\n"
+                            : "黑白打印样式: 未找到 monochrome.ctb，按彩色输出\n");
+
+                    HashSet<string> usedNames = new HashSet<string>();
+                    string mergedPath = merge
+                        ? Path.Combine(outDir, FrameTemplate.Sanitize(Path.GetFileNameWithoutExtension(doc.Name))
+                            + "_合并." + prof.Ext)
+                        : null;
+                    List<MergeItem> mergeItems = merge ? new List<MergeItem>() : null;
+                    FrameCollector.ResetVisCache();
+
+                    // 模型空间实体外接框清单（一次遍历缓存，窗口可见性扫描用）
+                    List<EntBox> msBoxes;
+                    {
+                        BlockTable bt2 = (BlockTable)tr.GetObject(doc.Database.BlockTableId, OpenMode.ForRead);
+                        BlockTableRecord ms2 = (BlockTableRecord)tr.GetObject(bt2[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+                        msBoxes = FrameCollector.BuildEntityBoxes(tr, ms2);
+                    }
+
+                    // 阶段一：逐框构建页面设置（跳过窗口内无可见内容的空图框）
+                    var pages = new List<object[]>();
+                    int seq = 0;
+                    foreach (FrameInfo f in frames)
+                    {
+                        seq++;
+                        int fscale = f.Scale > 0 ? f.Scale : scale;
+                        string fname = FrameTemplate.ApplyTemplate(f, fscale, seq);
+                        string baseName = FrameTemplate.Sanitize(fname);
+                        string uniq = baseName;
+                        int k = 2;
+                        while (!usedNames.Add(uniq.ToUpperInvariant()))
+                            uniq = baseName + "_" + (k++);
+
+                        if (FrameCollector.CountVisibleInWindow(tr, msBoxes, f) == 0)
+                        {
+                            ed.WriteMessage("  [SKIP] " + fname + "（窗口内无可见内容：图层冻结/关闭或内容为空）\n");
+                            csvRows.Add(new string[] { seq.ToString(), "",
+                                f.Number ?? "", f.Title ?? "", "1:" + fscale, "", "SKIP(无可见内容)" });
+                            continue;
+                        }
+
+                        try
+                        {
+                            if (fscale != scale)
+                                ed.WriteMessage("  [note] " + fname + " 使用图框内比例 1:" + fscale + "\n");
+                            string mediaUsed;
+                            double paperW, paperH, trueW, trueH;
+                            int rotUsed;
+                            PlotInfo pi = PageBuilder.Build(val, lay, f, fscale, medias, doc, ctb, margin,
+                                prof.Device,
+                                out mediaUsed, out paperW, out paperH, out trueW, out trueH, out rotUsed);
+                            string csvName = merge ? ("#第" + (pages.Count + 1) + "页") : (uniq + "." + prof.Ext);
+                            // 仅当"纸张大于内容超过 0.5mm"才需要裁切：
+                            // 负留白语义=固定纸张，纸张小于内容(clipRisk 布满)时也不得裁
+                            // 非可裁格式（DWF/光栅/PLT/EPS：页=纸）跳过裁切
+                            bool crop = prof.CanCrop && margin >= 0 && trueW > 0 &&
+                                (paperW - trueW > 0.5 || paperH - trueH > 0.5);
+                            pages.Add(new object[] { pi, uniq, csvName,
+                                new string[] { seq.ToString(), csvName, f.Number ?? "", f.Title ?? "",
+                                    "1:" + fscale, mediaUsed, "OK" },
+                                paperW, paperH, trueW, trueH, crop, rotUsed });
+                        }
+                        catch (System.Exception ex)
+                        {
+                            fail++;
+                            ed.WriteMessage("  [FAIL] " + fname + ": " + ex.Message + "\n");
+                            csvRows.Add(new string[] { seq.ToString(), "", f.Number ?? "", f.Title ?? "",
+                                "1:" + fscale, "", "FAIL" });
+                        }
+                    }
+
+                    // 阶段二：逐框出图（该路径久经验证）
+                    foreach (object[] p in pages)
+                    {
+                        PlotInfo pi = (PlotInfo)p[0];
+                        string file = Path.Combine(outDir, (string)p[1] + "." + prof.Ext);
+                        try
+                        {
+                            pe.BeginDocument(pi, Path.GetFileName(doc.Name), null, 1, true, file);
+                            EmitPage(pe, pi, true);
+                            pe.EndDocument(null);
+                            ok++;
+                            ed.WriteMessage("  [OK] " + (string)p[2] + "\n");
+                        }
+                        catch (System.Exception ex)
+                        {
+                            fail++;
+                            try { pe.EndDocument(null); } catch { }   // BeginDocument 成功后半途失败时复位引擎
+                            ((string[])p[3])[6] = "FAIL";             // CSV 与统计同步，不再虚计 OK
+                            ed.WriteMessage("  [FAIL] " + (string)p[2] + ": " + ex.Message + "\n");
+                        }
+                    }
+
+                    // 阶段三：非标准幅面裁切到真实图幅（① 任意尺寸纸张；rot=90 页做旋转补偿）
+                    foreach (object[] p in pages)
+                    {
+                        if (!(bool)p[8]) continue;
+                        string file = Path.Combine(outDir, (string)p[1] + "." + prof.Ext);
+                        if (PdfCrop.Crop(file, (double)p[6], (double)p[7], (double)p[4], (double)p[5], (int)p[9]))
+                        {
+                            csvRowPatch(p, ((double)p[6]).ToString("0.#") + "x" + ((double)p[7]).ToString("0.#") + "mm");
+                            ed.WriteMessage("  [crop] " + (string)p[2] + " -> 真实图幅 "
+                                + ((double)p[6]).ToString("0.#") + "x" + ((double)p[7]).ToString("0.#") + "mm\n");
+                        }
+                        else
+                        {
+                            ed.WriteMessage("  [crop失败] " + (string)p[2] + ": 裁切未生效，保留整幅纸张页"
+                                + "（请确认 PdfSharp.dll 与 BPPlot.dll 同目录）\n");
+                        }
+                    }
+
+                    // 合并模式：PdfSharp 合成单文件（页序=目录顺序，书签=图号图名文件名）
+                    if (merge && pages.Count > 0)
+                    {
+                        foreach (object[] p in pages)
+                            mergeItems.Add(new MergeItem
+                            {
+                                File = Path.Combine(outDir, (string)p[1] + "." + prof.Ext),
+                                Bookmark = (string)p[1],
+                                Group = null
+                            });
+                        string mergeErr;
+                        if (PdfMerge.Merge(mergeItems, mergedPath,
+                            Path.GetFileNameWithoutExtension(doc.Name), false, out mergeErr))
+                            ed.WriteMessage("合并 " + prof.Ext.ToUpperInvariant() + "(" + mergeItems.Count + "页,含书签): " + mergedPath + "\n");
+                        else
+                            ed.WriteMessage("PDF 合并失败: " + mergeErr
+                                + "（保留逐页文件；若提示找不到 PdfSharp 请确认其与 BPPlot.dll 同目录）\n");
+                    }
+                    foreach (object[] p in pages) csvRows.Add((string[])p[3]);
+                    tr.Commit();
+                }
+            }
+            catch (System.Exception ex)
+            {
+                ed.WriteMessage("BPLOT 致命错误: " + ex.Message + "\n");
+            }
+            finally
+            {
+                if (pe != null)
+                {
+                    try { pe.EndPlot(null); } catch { }
+                }
+            }
+
+            SheetIndex.Write(outDir, csvRows, ed);
+            ed.WriteMessage(string.Format("\nBPLOT_SUMMARY OK={0} FAIL={1}\n", ok, fail));
+
+            if (oldBg != null)
+            {
+                try { Application.SetSystemVariable("BACKGROUNDPLOT", oldBg); } catch { }
+            }
+        }
+
+        // 引擎提交一页（lastPage：单文件多页时仅末页为 true）
+        public static void EmitPage(PlotEngine pe, PlotInfo pi, bool lastPage)
+        {
+            pe.BeginPage(new PlotPageInfo(), pi, lastPage, null);
+            pe.BeginGenerateGraphics(null);
+            pe.EndGenerateGraphics(null);
+            pe.EndPage(null);
+        }
+
+        static void csvRowPatch(object[] p, string paperSuffix)
+        {
+            string[] row = (string[])p[3];
+            row[5] = row[5] + "->" + paperSuffix;
+        }
+
+        // 默认输出目录：DWG 所在目录；未保存图纸（无路径）回退到"我的文档"，
+        // 避免相对路径落到 AutoCAD 当前工作目录（安装目录/随机位置）
+        public static string DefaultOutDir(Database db, string sub)
+        {
+            string dir = null;
+            try { dir = Path.GetDirectoryName(db.Filename); } catch { }
+            if (string.IsNullOrEmpty(dir))
+                dir = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            return Path.Combine(dir, sub);
+        }
+    }
+}

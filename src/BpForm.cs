@@ -1,10 +1,10 @@
 // BpForm.cs — BPLOT 出图对话框（③）
 // 列表勾选、逐框改比例/文件名、纸张预览、黑白/留白/合成单PDF、输出目录
+// v0.8（P0）：重复图号/文件名整行红字（实时，把出图时的 _2/_3 重命名提示前移到对话框）；
+// 列表按出图顺序展示（模板 sortPriority → 图号自然排序，已在上游排好）
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Globalization;
-using System.IO;
 using System.Windows.Forms;
 
 namespace BpPlot
@@ -40,7 +40,7 @@ namespace BpPlot
 
         void BuildUi()
         {
-            Text = "BPPlot 批量出图 v0.7 — " + _dwgName;
+            Text = "BPPlot 批量出图 v" + BpVersion.Number + " — " + _dwgName;
             Width = 1000; Height = 640;
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleMode = AutoScaleMode.Dpi;   // 高 DPI 屏不再整体偏小
@@ -81,8 +81,12 @@ namespace BpPlot
             _grid.Columns.AddRange(new DataGridViewColumn[] { cSel, cNum, cTitle, cScale, cName, cPaper });
             _grid.CellValueChanged += delegate(object s, DataGridViewCellEventArgs e)
             {
-                if (e.ColumnIndex == _grid.Columns["scale"].Index && e.RowIndex >= 0)
+                if (e.RowIndex < 0) return;
+                if (e.ColumnIndex == _grid.Columns["scale"].Index)
                     UpdatePaper(e.RowIndex);
+                if (e.ColumnIndex == _grid.Columns["fname"].Index ||
+                    e.ColumnIndex == _grid.Columns["scale"].Index)
+                    MarkDuplicates();   // 文件名/比例改动可能引入或消除重名，实时刷新标红
             };
             // 勾选列单击即切换（EditOnKeystrokeOrF2 下单击默认只选中不勾选，用户易"以为勾上了"）
             int selIdx = _grid.Columns["sel"].Index;
@@ -129,9 +133,43 @@ namespace BpPlot
             foreach (FrameInfo f in frames)
             {
                 int sc = f.Scale > 0 ? f.Scale : _globalScale;
-                string fname = Cmds.ApplyTemplate(f, sc, _grid.Rows.Count + 1);
+                string fname = FrameTemplate.ApplyTemplate(f, sc, _grid.Rows.Count + 1);
                 _grid.Rows.Add(true, f.Number ?? "", f.Title ?? "", sc.ToString(), fname, PaperPreview(f, sc));
             }
+            MarkDuplicates();   // 出图时同名会自动加 _2/_3；此处提前整行红字提示
+        }
+
+        // 重复标红：图号或输出文件名重复（大小写不敏感）的行整行红字，实时刷新。
+        // 与 PlotRunner 的 usedNames 去重同口径——红字行出图时文件名会被改写为 xxx_2.pdf。
+        void MarkDuplicates()
+        {
+            try
+            {
+                Dictionary<string, int> numCnt = new Dictionary<string, int>();
+                Dictionary<string, int> fnCnt = new Dictionary<string, int>();
+                foreach (DataGridViewRow r in _grid.Rows)
+                {
+                    string num = ("" + r.Cells["num"].Value).Trim();
+                    string fn = ("" + r.Cells["fname"].Value).Trim();
+                    if (num.Length > 0) { if (!numCnt.ContainsKey(num)) numCnt[num] = 0; numCnt[num]++; }
+                    if (fn.Length > 0)
+                    {
+                        string key = fn.ToUpperInvariant();
+                        if (!fnCnt.ContainsKey(key)) fnCnt[key] = 0;
+                        fnCnt[key]++;
+                    }
+                }
+                foreach (DataGridViewRow r in _grid.Rows)
+                {
+                    string num = ("" + r.Cells["num"].Value).Trim();
+                    string fn = ("" + r.Cells["fname"].Value).Trim().ToUpperInvariant();
+                    bool dup = (num.Length > 0 && numCnt[num] > 1) || (fn.Length > 0 && fnCnt[fn] > 1);
+                    r.DefaultCellStyle.ForeColor = dup ? Color.Red : Color.Empty;
+                    r.DefaultCellStyle.SelectionForeColor = dup ? Color.Red : Color.Empty;
+                    r.Cells["paper"].ToolTipText = dup ? "图号/文件名重复：出图时将自动加序号（如 xxx_2.pdf）" : null;
+                }
+            }
+            catch { }
         }
 
         // 纸张预览：与 BuildPage 同口径（正留白放大纸张、负留白=布满）
@@ -141,7 +179,7 @@ namespace BpPlot
             double nw = (f.MaxX - f.MinX) / sc, nh = (f.MaxY - f.MinY) / sc;
             if (mg > 0) { nw += 2 * mg; nh += 2 * mg; }
             int rot; bool ex, cr;
-            Media m = Cmds.PickMedia(_medias, nw, nh, out rot, out ex, out cr);
+            Media m = PageBuilder.PickMedia(_medias, nw, nh, out rot, out ex, out cr);
             if (m == null) return "-";
             if (mg < 0) ex = false;
             return PrettyMedia(m.CanonicalName) + (ex ? "" : "(布满)");

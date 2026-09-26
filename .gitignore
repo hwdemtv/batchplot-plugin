@@ -15,3 +15,13 @@ test/diag_report.txt
 # AutoCAD 锁文件
 *.dwl
 *.dwl2
+
+# P0 起的本地回归运行产物（脚本与源码保留，产物不入库）
+plot.log
+test/p0_*.log
+test/baseline_*.log
+test/p0_unit.dll
+test/BPPlot.dll
+test/acmgd.dll
+test/acdbmgd.dll
+test/p0_unit_result.txt
