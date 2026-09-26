@@ -64,9 +64,11 @@ namespace BpPlot
         // ---------- 单页设置构建（选纸+窗口+比例+校验；不含引擎提交） ----------
         // rasterMedia：光栅设备（像素纸型）——纸型单位必须用 Pixels 且走布满
         //（像素纸型下 SetPlotPaperUnits(Millimeters) 会 eInvalidInput，实测）
+        // insetL/R/T/B：打印范围四边微调（图形单位，已由调用方按 inset(mm)×scale 折算；正值=向内剔除）
         public static PlotInfo Build(PlotSettingsValidator val,
             Layout lay, FrameInfo f, int scale, List<Media> medias, Document doc, string ctb, double margin,
             string device, bool rasterMedia,
+            double insetL, double insetR, double insetT, double insetB,
             out string mediaUsed, out double paperW, out double paperH, out double trueW, out double trueH,
             out int rotUsed)
         {
@@ -79,6 +81,17 @@ namespace BpPlot
                 double nw = (f.MaxX - f.MinX) / scale;
                 double nh = (f.MaxY - f.MinY) / scale;
                 double wMinX = f.MinX, wMinY = f.MinY, wMaxX = f.MaxX, wMaxY = f.MaxY;
+                // inset：四边向内收缩（M5 打印范围微调，剔除图框角落不需打印的部分）
+                if (insetL != 0 || insetR != 0 || insetT != 0 || insetB != 0)
+                {
+                    wMinX += insetL; wMinY += insetB;
+                    wMaxX -= insetR; wMaxY -= insetT;
+                    if (wMaxX <= wMinX || wMaxY <= wMinY)
+                        throw new System.Exception("inset 过大：打印范围为空（左" + (insetL / scale)
+                            + " 右" + (insetR / scale) + " 上" + (insetT / scale) + " 下" + (insetB / scale) + " mm）");
+                    nw = (wMaxX - wMinX) / scale;
+                    nh = (wMaxY - wMinY) / scale;
+                }
                 if (margin < 0)
                 {
                     // 负留白：图面向外扩，比例微调（纸张按扩后尺寸选）

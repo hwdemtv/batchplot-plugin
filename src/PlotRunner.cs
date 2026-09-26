@@ -46,10 +46,18 @@ namespace BpPlot
             }
 
             object oldBg = null;
+            object oldTf = null;
             try
             {
                 oldBg = Application.GetSystemVariable("BACKGROUNDPLOT");
                 Application.SetSystemVariable("BACKGROUNDPLOT", 0);
+            }
+            catch { }
+            try
+            {
+                // M7 文字填充：出图期 TEXTFILL=1（TrueType 文字实心填充），出图后恢复
+                oldTf = Application.GetSystemVariable("TEXTFILL");
+                Application.SetSystemVariable("TEXTFILL", 1);
             }
             catch { }
 
@@ -151,8 +159,16 @@ namespace BpPlot
                             string mediaUsed;
                             double paperW, paperH, trueW, trueH;
                             int rotUsed;
+                            // 块模板 inset（mm，纸面口径）→ 图形单位
+                            TemplateDef tmpl = string.IsNullOrEmpty(f.BlockName)
+                                ? null : BPConfig.Current.FindTemplate(f.BlockName);
+                            double inL = tmpl != null ? tmpl.InsetLeft * fscale : 0;
+                            double inR = tmpl != null ? tmpl.InsetRight * fscale : 0;
+                            double inT = tmpl != null ? tmpl.InsetTop * fscale : 0;
+                            double inB = tmpl != null ? tmpl.InsetBottom * fscale : 0;
                             PlotInfo pi = PageBuilder.Build(val, lay, f, fscale, medias, doc, ctb, margin,
                                 prof.Device, prof.Raster,
+                                inL, inR, inT, inB,
                                 out mediaUsed, out paperW, out paperH, out trueW, out trueH, out rotUsed);
                             string csvName = merge ? ("#第" + (pages.Count + 1) + "页") : (uniq + "." + prof.Ext);
                             // 仅当"纸张大于内容超过 0.5mm"才需要裁切：
@@ -290,6 +306,10 @@ namespace BpPlot
             if (oldBg != null)
             {
                 try { Application.SetSystemVariable("BACKGROUNDPLOT", oldBg); } catch { }
+            }
+            if (oldTf != null)
+            {
+                try { Application.SetSystemVariable("TEXTFILL", oldTf); } catch { }
             }
         }
 

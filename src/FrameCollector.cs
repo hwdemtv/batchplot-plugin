@@ -111,7 +111,8 @@ namespace BpPlot
                 fi.Rev = frev;
                 fi.Date = fdate;
                 fi.Scale = frameScale;
-                fi.SortPriority = br != null ? cfg.SortPriorityFor(EffectiveName(tr, br)) : 0;
+                fi.BlockName = br != null ? EffectiveName(tr, br) : null;
+                fi.SortPriority = br != null ? cfg.SortPriorityFor(fi.BlockName) : 0;
                 fi.SourceId = ent.Id;
                 fi.FromAuto = autoMode;
                 frames.Add(fi);

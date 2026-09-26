@@ -320,6 +320,46 @@ namespace BpPlot
             ed.WriteMessage("BPREV: " + frames + " 个图框，更新 " + changed + " 处属性（U 命令可整体撤销）\n");
         }
 
+        // ---------- 真彩转索引色（M7 质量辅助：黑白打印样式只作用于索引色的前置修复） ----------
+        // 遍历选中实体，ColorMethod=ByColor（真彩 RGB）时查最近 ACI 改为索引色；
+        // 跳过 ByLayer/ByBlock（随层/随块语义不应打断）
+        [CommandMethod("BPCOLOR", CommandFlags.Modal)]
+        public void BpColor()
+        {
+            Document doc = Application.DocumentManager.MdiActiveDocument;
+            if (doc == null) return;
+            Editor ed = doc.Editor;
+
+            PromptSelectionResult psr = ed.GetSelection();
+            if (psr.Status != PromptStatus.OK) return;
+
+            int scanned = 0, changed = 0;
+            using (DocumentLock dl = doc.LockDocument())
+            using (Transaction tr = doc.Database.TransactionManager.StartTransaction())
+            {
+                foreach (SelectedObject so in psr.Value)
+                {
+                    if (so == null) continue;
+                    Entity ent = tr.GetObject(so.ObjectId, OpenMode.ForRead) as Entity;
+                    if (ent == null) continue;
+                    scanned++;
+                    Color c = ent.Color;
+                    if (c.ColorMethod != ColorMethod.ByColor) continue;   // 只处理真彩
+                    System.Drawing.Color rgb = c.ColorValue;
+                    short aci;
+                    try { aci = EntityColor.LookUpAci(rgb.R, rgb.G, rgb.B); }   // 最近邻 ACI（24bit→256）
+                    catch { continue; }
+                    ent.UpgradeOpen();
+                    ent.Color = Color.FromColorIndex(ColorMethod.ByAci, aci);
+                    changed++;
+                }
+                tr.Commit();
+            }
+            ed.WriteMessage(string.Format(
+                "BPCOLOR: 扫描 {0} 个实体，真彩→索引 {1} 个（U 可撤销）；ByLayer/ByBlock 未动\n",
+                scanned, changed));
+        }
+
         // ---------- 单张快打：默认参数，选完即出 ----------
         [CommandMethod("BP1", CommandFlags.Modal)]
         public void BpOne()
@@ -684,7 +724,7 @@ namespace BpPlot
                     Layout lay = (Layout)tr.GetObject(layId, OpenMode.ForRead);
                     string mediaUsed; double paperW, paperH, trueW, trueH; int rotUsed;
                     pi = PageBuilder.Build(val, lay, f, scale, medias, doc, ctb, 0,
-                        FormatProfiles.PdfDevice, false,
+                        FormatProfiles.PdfDevice, false, 0, 0, 0, 0,
                         out mediaUsed, out paperW, out paperH, out trueW, out trueH, out rotUsed);
                     tr.Commit();
                     log(string.Format("BuildPage OK: 纸张={0} 旋转={1}° 比例=1:{2} 图幅={3}x{4}mm 落纸={5}x{6}mm",

@@ -1,4 +1,4 @@
-// probe_bisect.cs — 二分定位：BuildPage 的哪个成分让 DWF6 不落盘
+﻿// probe_bisect.cs — 二分定位：BuildPage 的哪个成分让 DWF6 不落盘
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -76,6 +76,41 @@ namespace P0Unit
                     PlotRunner.Plot(doc, job);
                     sb.AppendLine("v9_freshdir: exists=" + File.Exists(Path.Combine(od, "Sheet001.dwf"))
                         + " dir=" + od);
+                    break;
+                }
+                case "v13":
+                {
+                    // P6 BPCOLOR 核心换算：真彩 RGB → 最近 ACI
+                    byte r1 = Autodesk.AutoCAD.Colors.EntityColor.LookUpAci(255, 0, 0);
+                    byte g1 = Autodesk.AutoCAD.Colors.EntityColor.LookUpAci(0, 255, 0);
+                    byte b1 = Autodesk.AutoCAD.Colors.EntityColor.LookUpAci(0, 0, 255);
+                    byte w = Autodesk.AutoCAD.Colors.EntityColor.LookUpAci(255, 255, 255);
+                    byte k = Autodesk.AutoCAD.Colors.EntityColor.LookUpAci(0, 0, 0);
+                    sb.AppendLine("v13_lookupaci: R=" + r1 + "(期望1) G=" + g1 + "(期望3) B=" + b1 + "(期望5) W=" + w + "(期望7) K=" + k + "(期望0)");
+                    break;
+                }
+                case "v12":
+                {
+                    // P5 inset 数学验证：注入模板 inset(10mm 四边) → Build → 窗口应为 574x821mm
+                    TemplateDef t = new TemplateDef();
+                    t.Block = "TK-TEST";
+                    t.InsetLeft = 10; t.InsetRight = 10; t.InsetTop = 10; t.InsetBottom = 10;
+                    BPConfig.Current.Templates.Add(t);
+                    FrameInfo f = new FrameInfo();
+                    f.MinX = 0; f.MinY = 0; f.MaxX = 59400; f.MaxY = 84100;
+                    f.BlockName = "TK-TEST";
+                    string mu; double pw, ph, tw, th; int ru;
+                    using (Transaction tr = db.TransactionManager.StartTransaction())
+                    {
+                        ObjectId layId = LayoutManager.Current.GetLayoutId("Model");
+                        Layout lay = (Layout)tr.GetObject(layId, OpenMode.ForRead);
+                        PageBuilder.Build(val, lay, f, 100, medias, doc, null, 0,
+                            "DWG To PDF.pc3", false, 1000, 1000, 1000, 1000,
+                            out mu, out pw, out ph, out tw, out th, out ru);
+                        tr.Commit();
+                    }
+                    sb.AppendLine("v12_inset: trueW=" + tw.ToString("0.#") + " trueH=" + th.ToString("0.#")
+                        + "（期望 574x821）");
                     break;
                 }
                 case "v10":

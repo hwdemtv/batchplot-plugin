@@ -1,0 +1,7 @@
+(setvar "filedia" 0)
+(entmake (list (cons 0 "CIRCLE") (list 10 50000.0 50000.0 0.0) (cons 40 5000.0) (cons 62 256) (cons 420 16711680)))
+BPCOLOR
+_all
+
+BPSELFTEST
+_.quit _y

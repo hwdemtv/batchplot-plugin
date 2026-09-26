@@ -20,6 +20,7 @@ namespace BpPlot
         public string Date;       // 日期
         public int Scale;         // 图框内比例分母；0 = 使用全局比例
         public int SortPriority;  // 块模板 sortPriority（收集时随块名带出；出图顺序第一键）
+        public string BlockName;  // 图框块名（多段线框为 null；模板匹配/inset 用）
         public string NameOverride; // 对话框指定的文件名（优先于模板）
         public ObjectId SourceId; // 图框实体（空窗检查时按模式排除自身）
         public bool FromAuto;     // 自动识别的图框（空窗判定排除图框自身；手选图框自身即内容）
