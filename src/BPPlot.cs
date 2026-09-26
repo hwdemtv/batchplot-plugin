@@ -160,7 +160,7 @@ namespace BpPlot
             }
             if (medias.Count == 0) { ed.WriteMessage("\nBPLOT: 打印设备无可用毫米纸张\n"); return; }
 
-            BpForm form = new BpForm(frames, medias, globalScale, outDir, Path.GetFileName(db.Filename));
+            BpForm form = new BpForm(frames, medias, globalScale, outDir, Path.GetFileName(db.Filename), doc);
             Application.ShowModalDialog(form);
             if (form.DialogResult != System.Windows.Forms.DialogResult.OK || form.Selected == null
                 || form.Selected.Count == 0) return;

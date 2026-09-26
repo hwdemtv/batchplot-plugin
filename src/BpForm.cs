@@ -1,11 +1,17 @@
 // BpForm.cs — BPLOT 出图对话框（③）
-// 列表勾选、逐框改比例/文件名、纸张预览、黑白/留白/合成单PDF、输出目录
-// v0.8（P0）：重复图号/文件名整行红字（实时，把出图时的 _2/_3 重命名提示前移到对话框）；
-// 列表按出图顺序展示（模板 sortPriority → 图号自然排序，已在上游排好）
+// 列表勾选、逐框改比例/文件名、纸张预览、黑白/留白/合成单PDF/输出目录/格式
+// v0.8（P3/P4/P5）：多选行右键批量改比例/版次/日期（回写属性）；列头点击全表统一比例；
+// 图号重编（选行/全表，回写块属性）；config 导入导出；预览列（PNG 试打缩略图）
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
+using System.Text;
 using System.Windows.Forms;
+using Font = System.Drawing.Font;
+using Color = System.Drawing.Color;
+using Autodesk.AutoCAD.ApplicationServices;
+using Autodesk.AutoCAD.DatabaseServices;
 
 namespace BpPlot
 {
@@ -15,6 +21,7 @@ namespace BpPlot
         readonly List<Media> _medias;
         readonly int _globalScale;
         readonly string _dwgName;
+        readonly Document _doc;
 
         public List<FrameInfo> Selected;   // OK 后：勾选且已应用行内修改的图框
         public string OutDir;
@@ -28,13 +35,17 @@ namespace BpPlot
         CheckBox _chkMono, _chkMerge;
         NumericUpDown _numMargin;
         ComboBox _cmbFormat;
+        PreviewPane _preview;
+        ContextMenuStrip _menu;
 
-        public BpForm(List<FrameInfo> frames, List<Media> medias, int globalScale, string outDir, string dwgName)
+        public BpForm(List<FrameInfo> frames, List<Media> medias, int globalScale, string outDir,
+            string dwgName, Document doc)
         {
             _frames = frames;
             _medias = medias;
             _globalScale = globalScale;
             _dwgName = dwgName;
+            _doc = doc;
             OutDir = outDir;
             BuildUi();
             FillGrid(frames);
@@ -43,15 +54,15 @@ namespace BpPlot
         void BuildUi()
         {
             Text = "BPPlot 批量出图 v" + BpVersion.Number + " — " + _dwgName;
-            Width = 1000; Height = 640;
+            Width = 1280; Height = 680;
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleMode = AutoScaleMode.Dpi;   // 高 DPI 屏不再整体偏小
             Font = new Font("Microsoft YaHei UI", 9F);
 
             var top = new Panel { Dock = DockStyle.Top, Height = 64, Padding = new Padding(8) };
             var lblDir = new Label { Text = "输出目录:", Location = new Point(8, 10), AutoSize = true };
-            _txtDir = new TextBox { Location = new Point(75, 7), Width = 700, Text = OutDir ?? "" };
-            var btnDir = new Button { Text = "浏览...", Location = new Point(782, 5), Width = 70 };
+            _txtDir = new TextBox { Location = new Point(75, 7), Width = 780, Text = OutDir ?? "" };
+            var btnDir = new Button { Text = "浏览...", Location = new Point(862, 5), Width = 70 };
             btnDir.Click += delegate
             {
                 using (var fb = new FolderBrowserDialog { SelectedPath = _txtDir.Text })
@@ -59,15 +70,21 @@ namespace BpPlot
             };
             _chkMono = new CheckBox { Text = "黑白 (monochrome.ctb)", Location = new Point(8, 36), AutoSize = true, Checked = true };
             _chkMerge = new CheckBox { Text = "合成单个 PDF（含图号书签）", Location = new Point(180, 36), AutoSize = true };
-            var lblMargin = new Label { Text = "留白 mm(±):", Location = new Point(390, 36), AutoSize = true };
-            _numMargin = new NumericUpDown { Location = new Point(478, 33), Width = 70, Minimum = -50, Maximum = 50, DecimalPlaces = 1, Value = 0 };
-            var lblFormat = new Label { Text = "格式:", Location = new Point(560, 36), AutoSize = true };
-            _cmbFormat = new ComboBox { Location = new Point(605, 33), Width = 90, DropDownStyle = ComboBoxStyle.DropDownList };
+            var lblMargin = new Label { Text = "留白 mm(±):", Location = new Point(360, 36), AutoSize = true };
+            _numMargin = new NumericUpDown { Location = new Point(448, 33), Width = 70, Minimum = -50, Maximum = 50, DecimalPlaces = 1, Value = 0 };
+            var lblFormat = new Label { Text = "格式:", Location = new Point(530, 36), AutoSize = true };
+            _cmbFormat = new ComboBox { Location = new Point(575, 33), Width = 90, DropDownStyle = ComboBoxStyle.DropDownList };
             _cmbFormat.Items.AddRange(new object[] { "PDF", "DWF", "JPG", "PNG", "PLT", "EPS" });
             _cmbFormat.SelectedIndex = 0;
-            var tip = new Label { Text = "任意尺寸纸张仅 PDF/DWF 支持（其余页=纸）", Location = new Point(700, 36), AutoSize = true, ForeColor = Color.Gray };
+            var lblFmtTip = new Label { Text = "任意尺寸纸张仅 PDF/DWF", Location = new Point(672, 36), AutoSize = true, ForeColor = Color.Gray };
+            var btnCfgOut = new Button { Text = "导出配置", Location = new Point(940, 5), Width = 76 };
+            btnCfgOut.Click += delegate { ExportConfig(); };
+            var btnCfgIn = new Button { Text = "导入配置", Location = new Point(1022, 5), Width = 76 };
+            btnCfgIn.Click += delegate { ImportConfig(); };
+            var lblCfg = new Label { Text = "配置: %APPDATA%\\BPPlot\\config.json（模板/标签/文件名规则）", Location = new Point(940, 36), AutoSize = true, ForeColor = Color.Gray };
 
-            top.Controls.AddRange(new Control[] { lblDir, _txtDir, btnDir, _chkMono, _chkMerge, lblMargin, _numMargin, lblFormat, _cmbFormat, tip });
+            top.Controls.AddRange(new Control[] { lblDir, _txtDir, btnDir, _chkMono, _chkMerge, lblMargin,
+                _numMargin, lblFormat, _cmbFormat, lblFmtTip, btnCfgOut, btnCfgIn, lblCfg });
 
             _grid = new DataGridView
             {
@@ -77,43 +94,87 @@ namespace BpPlot
                 RowHeadersVisible = false,
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
                 SelectionMode = DataGridViewSelectionMode.CellSelect,
+                MultiSelect = true,
                 EditMode = DataGridViewEditMode.EditOnKeystrokeOrF2
             };
             var cSel = new DataGridViewCheckBoxColumn { HeaderText = "出图", Name = "sel", Width = 46 };
-            var cNum = new DataGridViewTextBoxColumn { HeaderText = "图号", Name = "num", ReadOnly = true, FillWeight = 14 };
-            var cTitle = new DataGridViewTextBoxColumn { HeaderText = "图名", Name = "title", ReadOnly = true, FillWeight = 24 };
-            var cScale = new DataGridViewTextBoxColumn { HeaderText = "比例 1:n", Name = "scale", FillWeight = 10, DefaultCellStyle = { Alignment = DataGridViewContentAlignment.MiddleCenter } };
-            var cName = new DataGridViewTextBoxColumn { HeaderText = "输出文件名(可改)", Name = "fname", FillWeight = 26 };
-            var cPaper = new DataGridViewTextBoxColumn { HeaderText = "纸张预览", Name = "paper", ReadOnly = true, FillWeight = 22 };
-            _grid.Columns.AddRange(new DataGridViewColumn[] { cSel, cNum, cTitle, cScale, cName, cPaper });
+            var cSeq = new DataGridViewTextBoxColumn { HeaderText = "序号", Name = "seq", ReadOnly = true, Width = 44, FillWeight = 6, DefaultCellStyle = { Alignment = DataGridViewContentAlignment.MiddleCenter } };
+            var cNum = new DataGridViewTextBoxColumn { HeaderText = "图号▼重编", Name = "num", ReadOnly = true, FillWeight = 12, ToolTipText = "点击列头：全表图号重编" };
+            var cTitle = new DataGridViewTextBoxColumn { HeaderText = "图名", Name = "title", ReadOnly = true, FillWeight = 20 };
+            var cScale = new DataGridViewTextBoxColumn { HeaderText = "比例▼统一", Name = "scale", FillWeight = 9, ToolTipText = "点击列头：全表统一比例", DefaultCellStyle = { Alignment = DataGridViewContentAlignment.MiddleCenter } };
+            var cName = new DataGridViewTextBoxColumn { HeaderText = "输出文件名(可改)", Name = "fname", FillWeight = 24 };
+            var cPaper = new DataGridViewTextBoxColumn { HeaderText = "纸张预览", Name = "paper", ReadOnly = true, FillWeight = 20 };
+            _grid.Columns.AddRange(new DataGridViewColumn[] { cSel, cSeq, cNum, cTitle, cScale, cName, cPaper });
             _grid.CellValueChanged += delegate(object s, DataGridViewCellEventArgs e)
             {
                 if (e.RowIndex < 0) return;
                 if (e.ColumnIndex == _grid.Columns["scale"].Index)
                     UpdatePaper(e.RowIndex);
                 if (e.ColumnIndex == _grid.Columns["fname"].Index ||
-                    e.ColumnIndex == _grid.Columns["scale"].Index)
-                    MarkDuplicates();   // 文件名/比例改动可能引入或消除重名，实时刷新标红
+                    e.ColumnIndex == _grid.Columns["scale"].Index ||
+                    e.ColumnIndex == _grid.Columns["num"].Index)
+                    MarkDuplicates();   // 文件名/图号改动可能引入或消除重名，实时刷新标红
             };
             // 勾选列单击即切换（EditOnKeystrokeOrF2 下单击默认只选中不勾选，用户易"以为勾上了"）
             int selIdx = _grid.Columns["sel"].Index;
             _grid.CellContentClick += delegate(object s, DataGridViewCellEventArgs e)
             {
-                if (e.ColumnIndex == selIdx && e.RowIndex >= 0)
+                if (e.RowIndex < 0) return;
+                if (e.ColumnIndex == selIdx)
                 {
                     object v = _grid.Rows[e.RowIndex].Cells[selIdx].Value;
                     _grid.Rows[e.RowIndex].Cells[selIdx].Value = !(v is bool && (bool)v);
                 }
+                else if (e.ColumnIndex == _grid.Columns["seq"].Index)
+                {
+                    // 借序号列做行多选（P3 批量编辑的选行入口）
+                    DataGridViewRow r = _grid.Rows[e.RowIndex];
+                    r.Selected = !r.Selected;
+                }
+                else
+                {
+                    // 单击行 → 预览（P4）
+                    ShowPreview(e.RowIndex);
+                }
             };
             // 留白改变联动纸张预览
             _numMargin.ValueChanged += delegate { RefreshAllPapers(); };
+            // 列头点击：全表统一比例 / 全表图号重编
+            _grid.ColumnHeaderMouseClick += delegate(object s, DataGridViewCellMouseEventArgs e)
+            {
+                if (e.RowIndex != -1) return;
+                string name = _grid.Columns[e.ColumnIndex].Name;
+                if (name == "scale") UnifyScale();
+                else if (name == "num") Renumber(false);
+            };
+            // 右键菜单（P3 批量编辑）
+            BuildMenu();
+            _grid.ContextMenuStrip = _menu;
+
+            _preview = new PreviewPane(_doc);
+            var split = new SplitContainer
+            {
+                Dock = DockStyle.Fill,
+                Orientation = Orientation.Vertical,
+                SplitterDistance = 880,
+                SplitterWidth = 4
+            };
+            split.Panel1.Controls.Add(_grid);
+            split.Panel2.Controls.Add(_preview);
 
             var bottom = new Panel { Dock = DockStyle.Bottom, Height = 44, Padding = new Padding(8) };
             var btnAll = new Button { Text = "全选", Location = new Point(8, 8), Width = 60 };
             btnAll.Click += delegate { SetAll(true); };
             var btnNone = new Button { Text = "全不选", Location = new Point(74, 8), Width = 70 };
             btnNone.Click += delegate { SetAll(false); };
-            var btnOk = new Button { Text = "出 图", Location = new Point(820, 8), Width = 120, Height = 28, BackColor = Color.FromArgb(0, 120, 215), ForeColor = Color.White };
+            var btnSel = new Button { Text = "勾选选中行", Location = new Point(150, 8), Width = 96 };
+            btnSel.Click += delegate
+            {
+                foreach (DataGridViewRow r in _grid.SelectedRows) r.Cells["sel"].Value = true;
+            };
+            var btnCancel = new Button { Text = "取消", Location = new Point(980, 8), Width = 60 };
+            btnCancel.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
+            var btnOk = new Button { Text = "出 图", Location = new Point(1080, 8), Width = 120, Height = 28, BackColor = Color.FromArgb(0, 120, 215), ForeColor = Color.White };
             btnOk.Click += delegate( object s, EventArgs e)
             {
                 OutDir = _txtDir.Text.Trim();
@@ -125,25 +186,38 @@ namespace BpPlot
                 if (FormatProfiles.TryParse("" + _cmbFormat.SelectedItem, out f)) Format = f;
                 ApplyAndClose();
             };
-            var btnCancel = new Button { Text = "取消", Location = new Point(700, 8), Width = 60 };
-            btnCancel.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
-            bottom.Controls.AddRange(new Control[] { btnAll, btnNone, btnCancel, btnOk });
+            var gridTip = new ToolTip();
+            gridTip.SetToolTip(btnSel, "把当前选中的行打勾（配合序号列多选）");
+            bottom.Controls.AddRange(new Control[] { btnAll, btnNone, btnSel, btnCancel, btnOk });
 
-            Controls.Add(_grid);
+            Controls.Add(split);
             Controls.Add(top);
             Controls.Add(bottom);
             AcceptButton = btnOk;
             CancelButton = btnCancel;
         }
 
+        void BuildMenu()
+        {
+            _menu = new ContextMenuStrip();
+            _menu.Items.Add("改比例（选中行）...", null, delegate { BatchEditScale(); });
+            _menu.Items.Add("改版次（选中行，回写属性）...", null, delegate { BatchWriteAttr("rev"); });
+            _menu.Items.Add("改日期（选中行，回写属性）...", null, delegate { BatchWriteAttr("date"); });
+            _menu.Items.Add("图号重编（选中行）...", null, delegate { Renumber(true); });
+            _menu.Items.Add(new ToolStripSeparator());
+            _menu.Items.Add("全选行", null, delegate { foreach (DataGridViewRow r in _grid.Rows) r.Selected = true; });
+        }
+
         void FillGrid(List<FrameInfo> frames)
         {
             _grid.Rows.Clear();
+            int seq = 1;
             foreach (FrameInfo f in frames)
             {
                 int sc = f.Scale > 0 ? f.Scale : _globalScale;
-                string fname = FrameTemplate.ApplyTemplate(f, sc, _grid.Rows.Count + 1);
-                _grid.Rows.Add(true, f.Number ?? "", f.Title ?? "", sc.ToString(), fname, PaperPreview(f, sc));
+                string fname = FrameTemplate.ApplyTemplate(f, sc, seq);
+                _grid.Rows.Add(true, seq.ToString(), f.Number ?? "", f.Title ?? "", sc.ToString(), fname, PaperPreview(f, sc));
+                seq++;
             }
             MarkDuplicates();   // 出图时同名会自动加 _2/_3；此处提前整行红字提示
         }
@@ -172,13 +246,240 @@ namespace BpPlot
                 {
                     string num = ("" + r.Cells["num"].Value).Trim();
                     string fn = ("" + r.Cells["fname"].Value).Trim().ToUpperInvariant();
-                    bool dup = (num.Length > 0 && numCnt[num] > 1) || (fn.Length > 0 && fnCnt[fn] > 1);
+                    bool dup = (num.Length > 0 && numCnt.ContainsKey(num) && numCnt[num] > 1)
+                        || (fn.Length > 0 && fnCnt.ContainsKey(fn) && fnCnt[fn] > 1);
                     r.DefaultCellStyle.ForeColor = dup ? Color.Red : Color.Empty;
                     r.DefaultCellStyle.SelectionForeColor = dup ? Color.Red : Color.Empty;
                     r.Cells["paper"].ToolTipText = dup ? "图号/文件名重复：出图时将自动加序号（如 xxx_2.pdf）" : null;
                 }
             }
             catch { }
+        }
+
+        // ---------- P3 批量编辑 ----------
+        List<int> SelectedRowIdx()
+        {
+            List<int> idx = new List<int>();
+            foreach (DataGridViewRow r in _grid.SelectedRows) idx.Add(r.Index);
+            idx.Sort();
+            return idx;
+        }
+
+        // 全表统一比例（点比例列头）或选中行改比例（右键）
+        void UnifyScale() { BatchEditScale(true); }
+
+        void BatchEditScale() { BatchEditScale(false); }
+
+        void BatchEditScale(bool all)
+        {
+            string tip = all ? "全表统一比例分母 1:n（n）: " : "选中行比例分母 1:n（n）: ";
+            string s = InputBox("批量改比例", tip, _globalScale.ToString());
+            if (s == null) return;
+            int sc;
+            if (!int.TryParse(s, out sc) || sc < 1 || sc > 100000) { MessageBox.Show(this, "比例无效（1~100000）"); return; }
+            foreach (DataGridViewRow r in _grid.Rows)
+            {
+                if (!all && !r.Selected) continue;
+                r.Cells["scale"].Value = sc.ToString();
+            }
+            _grid.EndEdit();
+            RefreshAllPapers();
+            MarkDuplicates();
+        }
+
+        // 版次/日期批量改并回写块属性（BPREV 同款事务范式）
+        void BatchWriteAttr(string role)
+        {
+            List<int> rows = SelectedRowIdx();
+            if (rows.Count == 0) { MessageBox.Show(this, "请先借序号列选中行（Ctrl/Shift 多选）"); return; }
+            bool isDate = role == "date";
+            string val = InputBox("批量改" + (isDate ? "日期" : "版次"),
+                (isDate ? "日期新值（回车=今天）: " : "版次新值（回车=自动+1）: "), isDate ? DateTime.Now.ToString("yyyy.MM.dd") : "");
+            if (val == null) return;
+            if (isDate && val.Trim().Length == 0) val = DateTime.Now.ToString("yyyy.MM.dd");
+
+            int changed = 0;
+            try
+            {
+                using (DocumentLock dl = _doc.LockDocument())
+                using (Transaction tr = _doc.Database.TransactionManager.StartTransaction())
+                {
+                    foreach (int i in rows)
+                    {
+                        FrameInfo f = _frames[i];
+                        if (f.SourceId == ObjectId.Null) continue;
+                        BlockReference br = tr.GetObject(f.SourceId, OpenMode.ForWrite) as BlockReference;
+                        if (br == null) continue;
+                        foreach (ObjectId id in br.AttributeCollection)
+                        {
+                            AttributeReference ar = tr.GetObject(id, OpenMode.ForWrite) as AttributeReference;
+                            if (ar == null || ar.Tag == null) continue;
+                            string tag = ar.Tag, u = tag.ToUpperInvariant();
+                            bool hit = isDate
+                                ? (FrameCollector.TagMatch(BPConfig.Current.TagsFor(f.BlockName, "date"), tag) || tag.Contains("日期") || u.Contains("DATE"))
+                                : (FrameCollector.TagMatch(BPConfig.Current.TagsFor(f.BlockName, "rev"), tag) || tag.Contains("版次") || u.Contains("REV") || u.Contains("VERSION"));
+                            if (!hit) continue;
+                            string v = val;
+                            if (!isDate && v.Length == 0)
+                            {
+                                int cur, n;
+                                if (int.TryParse((ar.TextString ?? "").Trim(), out cur)) n = cur + 1;
+                                else n = 1;
+                                v = n.ToString();
+                            }
+                            ar.TextString = v;
+                            changed++;
+                        }
+                    }
+                    tr.Commit();
+                }
+                foreach (int i in rows)
+                {
+                    if (isDate) _frames[i].Date = val;
+                    else _frames[i].Rev = val;
+                }
+                MessageBox.Show(this, "已更新 " + changed + " 处属性（U 可撤销）");
+            }
+            catch (System.Exception ex)
+            {
+                MessageBox.Show(this, "属性回写失败: " + ex.Message);
+            }
+        }
+
+        // 图号重编：列头=全表，右键=选中行。前缀+起始号+位数（如 A-、1、2 → A-01,A-02...），
+        // 回写块属性（模板图号标签优先，缺省走启发式）并刷新单元格/标红
+        void Renumber(bool onlySelected)
+        {
+            List<int> rows = onlySelected ? SelectedRowIdx() : null;
+            if (onlySelected && rows.Count == 0) { MessageBox.Show(this, "请先借序号列选中行"); return; }
+            string prefix = InputBox("图号重编", "图号前缀（可空，如 A-）: ", "");
+            if (prefix == null) return;
+            string s = InputBox("图号重编", "起始序号与位数（如 1,2 → 01,02…）: ", "1,2");
+            if (s == null) return;
+            string[] pp = s.Split(',');
+            int start, width;
+            if (!int.TryParse(pp[0], out start) || pp.Length < 2 || !int.TryParse(pp[1], out width) || width < 1 || width > 6)
+            { MessageBox.Show(this, "格式：起始序号,位数（如 1,2）"); return; }
+
+            List<int> target = onlySelected ? rows : new List<int>();
+            if (!onlySelected)
+                foreach (DataGridViewRow r in _grid.Rows) target.Add(r.Index);
+
+            int no = start;
+            foreach (int i in target)
+            {
+                string num = prefix + no.ToString().PadLeft(width, '0');
+                no++;
+                _grid.Rows[i].Cells["num"].Value = num;
+                _frames[i].Number = num;
+                // 回写块属性（图号标签）
+                WriteNumberAttribute(_frames[i], num);
+            }
+            _grid.EndEdit();
+            MarkDuplicates();
+        }
+
+        void WriteNumberAttribute(FrameInfo f, string num)
+        {
+            try
+            {
+                if (f.SourceId == ObjectId.Null) return;
+                using (DocumentLock dl = _doc.LockDocument())
+                using (Transaction tr = _doc.Database.TransactionManager.StartTransaction())
+                {
+                    BlockReference br = tr.GetObject(f.SourceId, OpenMode.ForWrite) as BlockReference;
+                    if (br != null)
+                    {
+                        foreach (ObjectId id in br.AttributeCollection)
+                        {
+                            AttributeReference ar = tr.GetObject(id, OpenMode.ForWrite) as AttributeReference;
+                            if (ar == null || ar.Tag == null) continue;
+                            string tag = ar.Tag, u = tag.ToUpperInvariant();
+                            bool isNum = FrameCollector.TagMatch(BPConfig.Current.TagsFor(f.BlockName, "number"), tag)
+                                || FrameCollector.IsNumberTag(tag, u);
+                            if (!isNum) continue;
+                            ar.TextString = num;
+                            break;   // 只写第一个命中的图号标签
+                        }
+                    }
+                    tr.Commit();
+                }
+            }
+            catch { }
+        }
+
+        // ---------- config 导入导出（P5） ----------
+        void ExportConfig()
+        {
+            try
+            {
+                using (var sd = new SaveFileDialog
+                {
+                    Filter = "BPPlot 配置 (*.json)|*.json",
+                    FileName = "BPPlot-config.json"
+                })
+                {
+                    if (sd.ShowDialog(this) != DialogResult.OK) return;
+                    File.Copy(BPConfig.FilePath(), sd.FileName, true);
+                    MessageBox.Show(this, "已导出: " + sd.FileName + "\n\n可拷给同事或入库做团队模板。");
+                }
+            }
+            catch (System.Exception ex) { MessageBox.Show(this, "导出失败: " + ex.Message); }
+        }
+
+        void ImportConfig()
+        {
+            try
+            {
+                using (var od = new OpenFileDialog { Filter = "BPPlot 配置 (*.json)|*.json" })
+                {
+                    if (od.ShowDialog(this) != DialogResult.OK) return;
+                    BPConfig c;
+                    string text = File.ReadAllText(od.FileName);
+                    Dictionary<string, object> map;
+                    if (!BPConfig.JsonParseObject(text, out map)) { MessageBox.Show(this, "JSON 解析失败，已放弃导入"); return; }
+                    c = BPConfig.Load();
+                    // 直接覆盖：目标文件用导入内容，运行时重载
+                    File.Copy(od.FileName, BPConfig.FilePath(), true);
+                    BPConfig.Reload();
+                    MessageBox.Show(this, "已导入并生效（模板/标签/文件名规则）。\n图框列表按新标签将在下次收集时刷新。");
+                }
+            }
+            catch (System.Exception ex) { MessageBox.Show(this, "导入失败: " + ex.Message); }
+        }
+
+        // ---------- P4 预览 ----------
+        void ShowPreview(int row)
+        {
+            try
+            {
+                int sc;
+                if (!int.TryParse("" + _grid.Rows[row].Cells["scale"].Value, out sc) || sc < 1) sc = _globalScale;
+                _preview.Show(_frames[row], sc, _dwgName);
+            }
+            catch { }
+        }
+
+        // ---------- 通用 ----------
+        // 轻量输入框（OK=返回内容；取消=null）
+        string InputBox(string title, string label, string def)
+        {
+            Form f = new Form
+            {
+                Width = 380, Height = 150, Text = title,
+                StartPosition = FormStartPosition.CenterParent,
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MinimizeBox = false, MaximizeBox = false,
+                Font = this.Font
+            };
+            var lbl = new Label { Text = label, Location = new Point(12, 12), AutoSize = true };
+            var txt = new TextBox { Location = new Point(12, 38), Width = 330, Text = def ?? "" };
+            var ok = new Button { Text = "确定", DialogResult = DialogResult.OK, Location = new Point(180, 70), Width = 75 };
+            var cancel = new Button { Text = "取消", DialogResult = DialogResult.Cancel, Location = new Point(267, 70), Width = 75 };
+            f.Controls.AddRange(new Control[] { lbl, txt, ok, cancel });
+            f.AcceptButton = ok;
+            f.CancelButton = cancel;
+            return f.ShowDialog(this) == DialogResult.OK ? txt.Text : null;
         }
 
         // 纸张预览：与 BuildPage 同口径（正留白放大纸张、负留白=布满）
@@ -243,6 +544,7 @@ namespace BpPlot
                 if (int.TryParse("" + r.Cells["scale"].Value, out sc) && sc >= 1)
                     f.Scale = sc;   // 对话框逐框比例覆盖（0 语义消除）
                 f.NameOverride = ("" + r.Cells["fname"].Value).Trim();
+                f.Number = ("" + r.Cells["num"].Value).Trim();   // 重编后的图号参与文件名与书签
                 Selected.Add(f);
             }
             DialogResult = DialogResult.OK;
