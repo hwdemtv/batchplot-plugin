@@ -9,6 +9,12 @@ using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.PlottingServices;
+#if ACAD_NET8
+// net8（AutoCAD 2025+）：Application 静态类移至 Core
+using AcadApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
+#else
+using AcadApp = Autodesk.AutoCAD.ApplicationServices.Application;
+#endif
 
 namespace BpPlot
 {
@@ -49,15 +55,15 @@ namespace BpPlot
             object oldTf = null;
             try
             {
-                oldBg = Application.GetSystemVariable("BACKGROUNDPLOT");
-                Application.SetSystemVariable("BACKGROUNDPLOT", 0);
+                oldBg = AcadApp.GetSystemVariable("BACKGROUNDPLOT");
+                AcadApp.SetSystemVariable("BACKGROUNDPLOT", 0);
             }
             catch { }
             try
             {
                 // M7 文字填充：出图期 TEXTFILL=1（TrueType 文字实心填充），出图后恢复
-                oldTf = Application.GetSystemVariable("TEXTFILL");
-                Application.SetSystemVariable("TEXTFILL", 1);
+                oldTf = AcadApp.GetSystemVariable("TEXTFILL");
+                AcadApp.SetSystemVariable("TEXTFILL", 1);
             }
             catch { }
 
@@ -101,6 +107,7 @@ namespace BpPlot
                     // 设备 + 可用纸张表（只取一次，用 detached 对象探测）
                     List<Media> medias;
                     using (PlotSettings probe = new PlotSettings(true))
+
                     {
                         val.SetPlotConfigurationName(probe, prof.Device, null);
                         medias = PageBuilder.ParseMediaList(val.GetCanonicalMediaNameList(probe));
@@ -305,11 +312,11 @@ namespace BpPlot
 
             if (oldBg != null)
             {
-                try { Application.SetSystemVariable("BACKGROUNDPLOT", oldBg); } catch { }
+                try { AcadApp.SetSystemVariable("BACKGROUNDPLOT", oldBg); } catch { }
             }
             if (oldTf != null)
             {
-                try { Application.SetSystemVariable("TEXTFILL", oldTf); } catch { }
+                try { AcadApp.SetSystemVariable("TEXTFILL", oldTf); } catch { }
             }
         }
 

@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- BPPlot net8 产物（P7 平台适配：AutoCAD 2025-2027）
+       前置条件（本仓库开发机不满足，发版机需具备）：
+         1. .NET 8 SDK（dotnet build）
+         2. ObjectARX 2025 SDK，设环境变量 ARX2025 指向其 inc 目录（含 acmgd/acdbmgd/accoremgd/AcCui）
+         3. PdfSharp 6.x（NuGet 还原；net40 主产物继续用 libs/ 里的 PdfSharp 1.x，源码共用）
+       产物与 net40 主产物同名 BPPlot.dll，各自配套对应版本 PdfSharp 分发 -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>BPPlot</AssemblyName>
+    <RootNamespace>BpPlot</RootNamespace>
+    <DefineConstants>ACAD_NET8</DefineConstants>
+    <Platforms>x64</Platforms>
+    <Prefer32Bit>false</Prefer32Bit>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <Version>0.8.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="src\Config.cs" />
+    <Compile Include="src\FrameInfo.cs" />
+    <Compile Include="src\FrameCollector.cs" />
+    <Compile Include="src\FrameTemplate.cs" />
+    <Compile Include="src\PageBuilder.cs" />
+    <Compile Include="src\PlotRunner.cs" />
+    <Compile Include="src\FormatProfiles.cs" />
+    <Compile Include="src\PdfCrop.cs" />
+    <Compile Include="src\PdfMerge.cs" />
+    <Compile Include="src\SheetIndex.cs" />
+    <Compile Include="src\PreviewPane.cs" />
+    <Compile Include="src\BpForm.cs" />
+    <Compile Include="src\BpMenu.cs" />
+    <Compile Include="src\BPPlot.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- ObjectARX 2025 托管程序集（发布机本地引用，不入 NuGet） -->
+    <Reference Include="acmgd"><HintPath>$(ARX2025)\acmgd.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="acdbmgd"><HintPath>$(ARX2025)\acdbmgd.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="accoremgd"><HintPath>$(ARX2025)\accoremgd.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="AcCui"><HintPath>$(ARX2025)\AcCui.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Autodesk.AutoCAD.Interop"><HintPath>$(ARX2025)\Autodesk.AutoCAD.Interop.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Autodesk.AutoCAD.Interop.Common"><HintPath>$(ARX2025)\Autodesk.AutoCAD.Interop.Common.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- PdfSharp 双轨：net8 产物用 6.x（源码与 net40 的 1.x 共用） -->
+    <PackageReference Include="PDFsharp" Version="6.1.1" />
+  </ItemGroup>
+
+</Project>

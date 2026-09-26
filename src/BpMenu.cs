@@ -16,6 +16,13 @@ using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.Customization;
 using Autodesk.AutoCAD.Runtime;
 using Autodesk.AutoCAD.Interop;
+#if ACAD_NET8
+// net8（AutoCAD 2025+）：Application 静态类移至 Core
+using AcadApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
+#else
+using AcadApp = Autodesk.AutoCAD.ApplicationServices.Application;
+#endif
+
 
 namespace BpPlot
 {
@@ -44,7 +51,7 @@ namespace BpPlot
         {
             try
             {
-                AcadApplication app = (AcadApplication)Application.AcadApplication;
+                AcadApplication app = (AcadApplication)AcadApp.AcadApplication;
                 if (app == null) return;
 
                 // 已加载的同名菜单组：就地刷新宏（DLL 挪动/升级后路径保持最新），需要时重新挂栏
@@ -81,7 +88,7 @@ namespace BpPlot
             {
                 try
                 {
-                    Document doc = Application.DocumentManager.MdiActiveDocument;
+                    Document doc = AcadApp.DocumentManager.MdiActiveDocument;
                     if (doc != null) doc.Editor.WriteMessage("\nBP-批量打印 菜单加载失败: " + ex.Message + "\n");
                 }
                 catch { }
@@ -157,7 +164,7 @@ namespace BpPlot
         {
             try
             {
-                Document doc = Application.DocumentManager.MdiActiveDocument;
+                Document doc = AcadApp.DocumentManager.MdiActiveDocument;
                 if (doc != null) doc.Editor.WriteMessage("\n" + msg + "\n");
             }
             catch { }
@@ -172,14 +179,14 @@ namespace BpPlot
             }
             catch (System.Exception)
             {
-                Application.ShowAlertDialog("浏览器打开失败，请手动访问:\nhttps://github.com/hwdemtv/batchplot-plugin");
+                AcadApp.ShowAlertDialog("浏览器打开失败，请手动访问:\nhttps://github.com/hwdemtv/batchplot-plugin");
             }
         }
 
         [CommandMethod("BPABOUT")]
         public void BpAbout()
         {
-            Application.ShowAlertDialog(
+            AcadApp.ShowAlertDialog(
                 "BPPlot v0.7 — AutoCAD 批量打印插件\n" +
                 "图框自动识别 · 精确比例批量出图 · 合并书签 · 无头批打\n\n" +
                 "开源: github.com/hwdemtv/batchplot-plugin\n" +

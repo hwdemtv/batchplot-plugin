@@ -42,6 +42,12 @@ using Autodesk.AutoCAD.PlottingServices;
 using Autodesk.AutoCAD.Runtime;
 using PdfSharp.Pdf;
 using PdfSharp.Drawing;
+#if ACAD_NET8
+// net8（AutoCAD 2025+）：Application 静态类移至 Core
+using AcadApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
+#else
+using AcadApp = Autodesk.AutoCAD.ApplicationServices.Application;
+#endif
 
 namespace BpPlot
 {
@@ -71,21 +77,21 @@ namespace BpPlot
                 // 完整版 acad 的 USERS2 是通用变量，其他 LISP/插件可能正在用，
                 // 静默整图批打属于误伤；GUI 下请手动执行 BPLOTAUTO 或用菜单。
                 string dir = "";
-                object u2 = Autodesk.AutoCAD.ApplicationServices.Application.GetSystemVariable("USERS2");
+                object u2 = AcadApp.GetSystemVariable("USERS2");
                 if (u2 != null) dir = u2.ToString().Trim();
                 if (dir.Length > 0)
                 {
                     int scale = 100;
-                    object u1 = Autodesk.AutoCAD.ApplicationServices.Application.GetSystemVariable("USERS1");
+                    object u1 = AcadApp.GetSystemVariable("USERS1");
                     if (u1 != null)
                     {
                         int v;
                         if (int.TryParse(u1.ToString(), out v) && v >= 1) scale = v;
                     }
                     // 防重复：立即清空触发条件
-                    try { Autodesk.AutoCAD.ApplicationServices.Application.SetSystemVariable("USERS2", ""); }
+                    try { AcadApp.SetSystemVariable("USERS2", ""); }
                     catch { }
-                    Document doc = Autodesk.AutoCAD.ApplicationServices.Application.DocumentManager.MdiActiveDocument;
+                    Document doc = AcadApp.DocumentManager.MdiActiveDocument;
                     if (doc != null) new Cmds().Run(doc, true, scale, dir);
                 }
             }
@@ -93,7 +99,7 @@ namespace BpPlot
             {
                 try
                 {
-                    Document d = Autodesk.AutoCAD.ApplicationServices.Application.DocumentManager.MdiActiveDocument;
+                    Document d = AcadApp.DocumentManager.MdiActiveDocument;
                     if (d != null) d.Editor.WriteMessage("\nBPPLOT Init 异常: " + ex.Message + "\n");
                 }
                 catch { }
@@ -109,7 +115,7 @@ namespace BpPlot
         [CommandMethod("BPLOT", CommandFlags.Modal)]
         public void BpInteractive()
         {
-            Document doc = Application.DocumentManager.MdiActiveDocument;
+            Document doc = AcadApp.DocumentManager.MdiActiveDocument;
             if (doc == null) return;
             Editor ed = doc.Editor;
             Database db = doc.Database;
@@ -127,7 +133,7 @@ namespace BpPlot
             int globalScale = 100;
             try
             {
-                object u1 = Application.GetSystemVariable("USERS1");
+                object u1 = AcadApp.GetSystemVariable("USERS1");
                 int v;
                 if (u1 != null && int.TryParse(u1.ToString(), out v) && v >= 1) globalScale = v;
             }
@@ -136,7 +142,7 @@ namespace BpPlot
             string outDir = "";
             try
             {
-                object u2 = Application.GetSystemVariable("USERS2");
+                object u2 = AcadApp.GetSystemVariable("USERS2");
                 if (u2 != null) outDir = u2.ToString().Trim();
             }
             catch { }
@@ -161,7 +167,7 @@ namespace BpPlot
             if (medias.Count == 0) { ed.WriteMessage("\nBPLOT: 打印设备无可用毫米纸张\n"); return; }
 
             BpForm form = new BpForm(frames, medias, globalScale, outDir, Path.GetFileName(db.Filename), doc);
-            Application.ShowModalDialog(form);
+            AcadApp.ShowModalDialog(form);
             if (form.DialogResult != System.Windows.Forms.DialogResult.OK || form.Selected == null
                 || form.Selected.Count == 0) return;
 
@@ -180,20 +186,20 @@ namespace BpPlot
         [CommandMethod("BPLOTAUTO", CommandFlags.Modal)]
         public void BpAuto()
         {
-            Document doc = Application.DocumentManager.MdiActiveDocument;
+            Document doc = AcadApp.DocumentManager.MdiActiveDocument;
             if (doc == null) return;
 
             int scale = 100;
             string outDir = "";
             try
             {
-                object u1 = Application.GetSystemVariable("USERS1");
+                object u1 = AcadApp.GetSystemVariable("USERS1");
                 if (u1 != null)
                 {
                     int v;
                     if (int.TryParse(u1.ToString(), out v) && v >= 1) scale = v;
                 }
-                object u2 = Application.GetSystemVariable("USERS2");
+                object u2 = AcadApp.GetSystemVariable("USERS2");
                 if (u2 != null) outDir = u2.ToString();
             }
             catch { }
@@ -205,7 +211,7 @@ namespace BpPlot
         [CommandMethod("BPTEACH", CommandFlags.Modal)]
         public void BpTeach()
         {
-            Document doc = Application.DocumentManager.MdiActiveDocument;
+            Document doc = AcadApp.DocumentManager.MdiActiveDocument;
             if (doc == null) return;
             Editor ed = doc.Editor;
             PromptEntityOptions peo = new PromptEntityOptions("\n选择一个图框块: ");
@@ -257,7 +263,7 @@ namespace BpPlot
         [CommandMethod("BPREV", CommandFlags.Modal)]
         public void BpRev()
         {
-            Document doc = Application.DocumentManager.MdiActiveDocument;
+            Document doc = AcadApp.DocumentManager.MdiActiveDocument;
             if (doc == null) return;
             Editor ed = doc.Editor;
 
@@ -326,7 +332,7 @@ namespace BpPlot
         [CommandMethod("BPCOLOR", CommandFlags.Modal)]
         public void BpColor()
         {
-            Document doc = Application.DocumentManager.MdiActiveDocument;
+            Document doc = AcadApp.DocumentManager.MdiActiveDocument;
             if (doc == null) return;
             Editor ed = doc.Editor;
 
@@ -364,7 +370,7 @@ namespace BpPlot
         [CommandMethod("BP1", CommandFlags.Modal)]
         public void BpOne()
         {
-            Document doc = Application.DocumentManager.MdiActiveDocument;
+            Document doc = AcadApp.DocumentManager.MdiActiveDocument;
             if (doc == null) return;
             Editor ed = doc.Editor;
             ed.WriteMessage("\nBP1 单张快打：选择图框（任意实体，空格/回车确认）\n");
@@ -373,14 +379,14 @@ namespace BpPlot
             string outDir = "";
             try
             {
-                object u1 = Application.GetSystemVariable("USERS1");
+                object u1 = AcadApp.GetSystemVariable("USERS1");
                 int v;
                 if (u1 != null && int.TryParse(u1.ToString(), out v) && v >= 1) scale = v;
             }
             catch { }
             try
             {
-                object u2 = Application.GetSystemVariable("USERS2");
+                object u2 = AcadApp.GetSystemVariable("USERS2");
                 if (u2 != null) outDir = u2.ToString();
             }
             catch { }
@@ -420,7 +426,7 @@ namespace BpPlot
         [CommandMethod("BPSELFTEST")]
         public void BpSelfTest()
         {
-            Document doc = Application.DocumentManager.MdiActiveDocument;
+            Document doc = AcadApp.DocumentManager.MdiActiveDocument;
             string logPath = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BPPlot", "selftest.log");
             Action<string> log = delegate(string s)
@@ -459,7 +465,7 @@ namespace BpPlot
         [CommandMethod("BPCHECK", CommandFlags.Modal)]
         public void BpCheck()
         {
-            Document doc = Application.DocumentManager.MdiActiveDocument;
+            Document doc = AcadApp.DocumentManager.MdiActiveDocument;
             if (doc == null) return;
             Editor ed = doc.Editor;
             Database db = doc.Database;
@@ -652,7 +658,7 @@ namespace BpPlot
         [CommandMethod("BPPREVIEW", CommandFlags.Modal)]
         public void BpPreviewTest()
         {
-            Document doc = Application.DocumentManager.MdiActiveDocument;
+            Document doc = AcadApp.DocumentManager.MdiActiveDocument;
             if (doc == null) return;
             Editor ed = doc.Editor;
             Database db = doc.Database;
@@ -675,7 +681,7 @@ namespace BpPlot
             int scale = 100;
             try
             {
-                object u1 = Application.GetSystemVariable("USERS1");
+                object u1 = AcadApp.GetSystemVariable("USERS1");
                 int v;
                 if (u1 != null && int.TryParse(u1.ToString(), out v) && v >= 1) scale = v;
             }
@@ -757,7 +763,7 @@ namespace BpPlot
         [CommandMethod("BPLOTMERGE", CommandFlags.Modal)]
         public void BpMerge()
         {
-            Document doc = Application.DocumentManager.MdiActiveDocument;
+            Document doc = AcadApp.DocumentManager.MdiActiveDocument;
             if (doc == null) return;
             Editor ed = doc.Editor;
 
@@ -806,7 +812,7 @@ namespace BpPlot
         {
             try
             {
-                object u3 = Application.GetSystemVariable("USERS3");
+                object u3 = AcadApp.GetSystemVariable("USERS3");
                 if (u3 != null && u3.ToString().Trim() == "0") return false;
             }
             catch { }
@@ -817,17 +823,17 @@ namespace BpPlot
         [CommandMethod("BPL", CommandFlags.Modal)]
         public void BpLayouts()
         {
-            Document doc = Application.DocumentManager.MdiActiveDocument;
+            Document doc = AcadApp.DocumentManager.MdiActiveDocument;
             if (doc == null) return;
             Editor ed = doc.Editor;
             Database db = doc.Database;
             string outDir = "";
-            try { object u2 = Application.GetSystemVariable("USERS2"); if (u2 != null) outDir = u2.ToString().Trim(); } catch { }
+            try { object u2 = AcadApp.GetSystemVariable("USERS2"); if (u2 != null) outDir = u2.ToString().Trim(); } catch { }
             if (outDir.Length == 0) outDir = PlotRunner.DefaultOutDir(db, "PDF_OUT");
             Directory.CreateDirectory(outDir);
 
             object oldBg = null;
-            try { oldBg = Application.GetSystemVariable("BACKGROUNDPLOT"); Application.SetSystemVariable("BACKGROUNDPLOT", 0); } catch { }
+            try { oldBg = AcadApp.GetSystemVariable("BACKGROUNDPLOT"); AcadApp.SetSystemVariable("BACKGROUNDPLOT", 0); } catch { }
 
             int ok = 0, fail = 0;
             PlotEngine pe = null;
@@ -868,19 +874,19 @@ namespace BpPlot
             catch (System.Exception ex) { ed.WriteMessage("BPL 致命错误: " + ex.Message + "\n"); }
             finally { if (pe != null) { try { pe.EndPlot(null); } catch { } } }
             ed.WriteMessage(string.Format("BPL_SUMMARY OK={0} FAIL={1}\n", ok, fail));
-            if (oldBg != null) { try { Application.SetSystemVariable("BACKGROUNDPLOT", oldBg); } catch { } }
+            if (oldBg != null) { try { AcadApp.SetSystemVariable("BACKGROUNDPLOT", oldBg); } catch { } }
         }
 
         // ---------- 按图框拆分 DWG（WBLOCK，每框一个文件） ----------
         [CommandMethod("BPSPLIT", CommandFlags.Modal)]
         public void BpSplit()
         {
-            Document doc = Application.DocumentManager.MdiActiveDocument;
+            Document doc = AcadApp.DocumentManager.MdiActiveDocument;
             if (doc == null) return;
             Editor ed = doc.Editor;
             Database db = doc.Database;
             string outDir = "";
-            try { object u2 = Application.GetSystemVariable("USERS2"); if (u2 != null) outDir = u2.ToString().Trim(); } catch { }
+            try { object u2 = AcadApp.GetSystemVariable("USERS2"); if (u2 != null) outDir = u2.ToString().Trim(); } catch { }
             if (outDir.Length == 0) outDir = PlotRunner.DefaultOutDir(db, "DWG_SPLIT");
             Directory.CreateDirectory(outDir);
 
@@ -953,6 +959,7 @@ namespace BpPlot
 
             List<FrameInfo> frames;
             using (Transaction tr = db.TransactionManager.StartTransaction())
+
             {
                 frames = FrameCollector.Collect(ed, db, tr, autoMode);
                 tr.Commit();
@@ -969,7 +976,7 @@ namespace BpPlot
             bool mono = true;
             try
             {
-                object u3 = Application.GetSystemVariable("USERS3");
+                object u3 = AcadApp.GetSystemVariable("USERS3");
                 if (u3 != null && u3.ToString().Trim() == "0") mono = false;
             }
             catch { }
@@ -989,7 +996,7 @@ namespace BpPlot
         {
             try
             {
-                object u4 = Application.GetSystemVariable("USERS4");
+                object u4 = AcadApp.GetSystemVariable("USERS4");
                 if (u4 != null)
                 {
                     double m;
@@ -1013,7 +1020,7 @@ namespace BpPlot
         {
             try
             {
-                object u5 = Application.GetSystemVariable("USERS5");
+                object u5 = AcadApp.GetSystemVariable("USERS5");
                 if (u5 != null)
                 {
                     OutputFormat f;
