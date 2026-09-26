@@ -34,6 +34,7 @@ namespace BpPlot
         // 菜单定义（显示标签, 命令名）——生成 CUI 与就地刷新宏共用
         static readonly string[,] Items = new string[,]
         {
+            { "出图预检（顺序高亮）", "BPCHECK" },
             { "单张打印预览", "BPPREVIEW" },
             { "单张快打到 PDF", "BP1" },
             { "批量出图对话框（勾选确认）", "BPLOT" },
@@ -43,6 +44,7 @@ namespace BpPlot
             { "DWG 按图框拆分", "BPSPLIT" },
             { "图框学习", "BPTEACH" },
             { "批量改版次/日期", "BPREV" },
+            { "真彩转索引色", "BPCOLOR" },
             { "使用说明（GitHub）...", "BPHELP" },
             { "关于 BPPlot...", "BPABOUT" }
         };
@@ -187,8 +189,8 @@ namespace BpPlot
         public void BpAbout()
         {
             AcadApp.ShowAlertDialog(
-                "BPPlot v0.7 — AutoCAD 批量打印插件\n" +
-                "图框自动识别 · 精确比例批量出图 · 合并书签 · 无头批打\n\n" +
+                "BPPlot v" + BpVersion.Number + " — AutoCAD 批量打印插件\n" +
+                "图框自动识别 · 精确比例批量出图 · 格式矩阵 · 多 DWG 批打 · 合并书签 · 无头批打\n\n" +
                 "开源: github.com/hwdemtv/batchplot-plugin\n" +
                 "License: MIT");
         }

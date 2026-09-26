@@ -4,7 +4,7 @@ rem bin/ + install.ps1/uninstall.ps1 + cmd wrappers + readme.
 rem Run AFTER build.cmd. Output: BPPlot-v0.7.zip next to this script.
 setlocal
 cd /d "%~dp0"
-set VER=0.7
+set VER=0.8
 set STAGE=%TEMP%\bpplot_bundle_stage
 
 rd /s /q "%STAGE%" 2>nul
@@ -21,6 +21,21 @@ copy /y "安装到本机.cmd"         "%STAGE%\"                          >nul || got
 copy /y "卸载本机.cmd"           "%STAGE%\"                          >nul || goto :fail
 copy /y "使用说明.txt"           "%STAGE%\"                          >nul || goto :fail
 
+mkdir "%STAGE%atch" || goto :fail
+mkdir "%STAGE%atch\BpBatch" || goto :fail
+copy /y "..atch
+unall.bat"          "%STAGE%atch\" >nul || goto :fail
+copy /y "..atch
+unall.ps1"          "%STAGE%atch\" >nul || goto :fail
+copy /y "..atch\BpBatch\BpBatch.exe" "%STAGE%atch\BpBatch\" >nul || goto :fail
+copy /y "..\libs\PdfSharp.dll"         "%STAGE%atch\BpBatch\" >nul || goto :fail
+
+mkdir "%STAGE%atch" || goto :fail
+mkdir "%STAGE%atch\BpBatch" || goto :fail
+copy /y "..atchunall.bat"          "%STAGE%atch\" >nul || goto :fail
+copy /y "..atchunall.ps1"          "%STAGE%atch\" >nul || goto :fail
+copy /y "..atch\BpBatch\BpBatch.exe" "%STAGE%atch\BpBatch\" >nul || goto :fail
+copy /y "..\libs\PdfSharp.dll"         "%STAGE%atch\BpBatch\" >nul || goto :fail
 del "BPPlot-v%VER%.zip" 2>nul
 powershell -NoProfile -Command "Compress-Archive -Path '%STAGE%\*' -DestinationPath 'BPPlot-v%VER%.zip'"
 if errorlevel 1 goto :fail

@@ -6,11 +6,11 @@
 
 [![Release](https://img.shields.io/github/v/tag/hwdemtv/batchplot-plugin?label=%E6%9C%80%E6%96%B0%E7%89%88&sort=semver)](https://github.com/hwdemtv/batchplot-plugin/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![AutoCAD](https://img.shields.io/badge/AutoCAD-2021--2024-red)](https://github.com/hwdemtv/batchplot-plugin)
+[![AutoCAD](https://img.shields.io/badge/AutoCAD-2021--2024_|_2025--2027*-red)](https://github.com/hwdemtv/batchplot-plugin)
 [![Platform](https://img.shields.io/badge/.NET-Framework%204.x-blue)](https://github.com/hwdemtv/batchplot-plugin)
 
 *English: A free & open-source **batch plot / batch print plugin for AutoCAD** (C#, .NET Framework 4.x,
-AutoCAD 2021–2024). Auto-detects drawing frames / title blocks in model space, picks the smallest
+AutoCAD 2021–2024; 2025–2027 build ready). Auto-detects drawing frames / title blocks in model space, picks the smallest
 suitable paper, plots **exact-scale PDFs** (incl. extended sheet sizes), merges them into one PDF
 with bookmarks, exports a sheet schedule CSV, and runs **headless via accoreconsole**.*
 
@@ -37,6 +37,38 @@ PDF 合并用 PdfSharp（MIT 协议，libs/ 内）。
    仅图形界面可用（accoreconsole 无图形环境）。
 3. 命令总表新增：`BPPREVIEW`（单张预览）、`BPHELP`（打开在线说明）、`BPABOUT`（关于）。
 
+## v0.8 新增（P0-P7 全期落地，当前开发版）
+
+> 本期按 docs/DESIGN.md 分期实施完毕：P0 地基 → P1 多 DWG 批打 → P2 格式矩阵 → P3 对话框增强 → P4 预览列 → P5 模板强化 → P6 质量辅助 → P7 平台适配。
+
+1. **config v2 模板库**（`%APPDATA%\BPPlot\config.json`）：`templates[]` 按图框块名细化
+   属性标签 / 排序优先级 / inset / 信息居中；老扁平键完全兼容。支持对话框「导入配置/导出配置」
+   一键共享团队模板。
+2. **出图顺序**：模板 sortPriority（大者先出，0=未指定垫底）→ 图号自然排序（A2 < A10）。
+   `BPCHECK` 出图预检：红色框+序号按出图顺序高亮（临时层不打印，退出即删），逐框缩放核对。
+3. **对话框批量编辑（P3）**：序号列多选行 → 右键批量改比例/版次/日期（版次日期回写块属性）；
+   点「比例」列头全表统一；图号重编（列头=全表/右键=选中行，前缀+起始+位数，回写属性）；
+   图号/文件名重复整行红字。
+4. **出图预览列（P4）**：单击行看缩略图（PNG 试打，彩色布满，内存缓存；仅界面模式）。
+5. **格式矩阵（P2）**：PDF / DWF / JPG / PNG / PLT / EPS（USERS5 或对话框下拉）。
+   任意尺寸纸张（矢量裁切到真实图幅）仅 PDF/DWF 成立；光栅 JPG/PNG 按 96dpi 折算选纸、布满输出。
+   黑底 JPG 等设备自定义属性经 `Pc3Factory` 变体机制支持（预生成 pc3 放 `libs/pc3/`，首用自动安装；
+   v0.8 暂不带变体库）。
+6. **多 DWG 批打（P1）**：
+   - `batch/runall.bat <DWG目录> [输出目录] [比例]`：串行批打，逐文件日志 + 失败清单.txt
+   - `batch\BpBatch\BpBatch.exe <DWG目录> [/parallel 1-4] [/sample N] [/merge] [/format pdf|jpg|png]`：
+     并行批打（每 DWG 独立临时目录防互踩）、试跑模式（核验后续跑）、全局合并
+     （两级书签：DWG 名 → 图号_图名）、单 DWG 超时、>1 并发提示授权占用
+7. **质量辅助（P6）**：`BPCOLOR` 真彩转索引色（黑白打印前置修复）；出图期 TEXTFILL=1 自动包裹。
+8. **Excel 图纸目录（P0）**：批打完成同时产出 `图纸目录.xls`（SpreadsheetML，零依赖，表头着色/列宽）
+   与原 CSV。
+9. **inset 打印范围微调（P5）**：模板四边 inset(mm) 向内收缩打印窗口，剔除图框角落不需打印部分。
+
+**已知限制（如实）**：① DWF6 写出器在「加载即出图」脚本上下文可能不落盘（引擎直调路径已验证
+可落盘；headless 批打建议 PDF/JPG/PNG，界面模式正常）；非 PDF 格式已内置落盘校验，缺文件如实记 FAIL。
+② PLT/EPS 设备非 AutoCAD 出厂自带，需 ADDAPLOTTER 向导自建。③ net8 产物（2025-2027）与
+2013 基线编译需在具备 ObjectARX SDK 的发版机执行（`build_net8.cmd`；本机无 SDK 未编译验证）。
+
 ## 为什么写这个插件
 
 - 天正/普通图框混排的图，商用批打印工具常**强制 A0/A1 缩放**，加长幅变形；BPPlot 自动选最小可容纸张并矢量裁切到真实图幅，**1:100 出来就是 1:100**
@@ -47,7 +79,7 @@ PDF 合并用 PdfSharp（MIT 协议，libs/ 内）。
 ## 快速开始（30 秒版）
 
 ```text
-1. 下载 Releases 里的 BPPlot-v0.7.zip 并解压
+1. 下载 Releases 里的 BPPlot-v0.8.zip 并解压
 2. 双击「安装到本机.cmd」（免管理员；自动复制程序并写入当前用户的按需加载注册表）
 3. 完全退出并重启 AutoCAD —— 菜单栏出现「BP-批量打印」，命令 BPLOT / BPLOTAUTO 等
    输入即用（无需 NETLOAD）
@@ -130,14 +162,18 @@ BPTEACH 学习一次块名即可自动识别；动态块匿名 *U 名已正确�
 | `BPLOTMERGE` | 批量出图并合成单 PDF |
 | `BP1` | 单张快打 |
 | `BPPREVIEW` | 单张打印预览（界面模式；回车=自动取最大图框）|
+| `BPCHECK` | 出图预检：识别框红色高亮+出图顺序序号，逐框缩放查看，退出即删 |
 | `BPTEACH` | 图框学习（块名+属性标签 → config.json）|
+| `BPCOLOR` | 真彩转索引色（黑白打印前置修复）|
 | `BPREV` | 批量改版次/日期 |
 | `BPL` | 布局批量出图 |
 | `BPSPLIT` | 按图框拆分 DWG |
 | `BPHELP` / `BPABOUT` | 打开在线说明 / 关于（菜单栏同款）|
 
-参数：`USERS1`=比例、`USERS2`=输出目录、`USERS3=0`关黑白、`USERS4`=留白mm、
+参数：`USERS1`=比例、`USERS2`=输出目录、`USERS3=0`关黑白、`USERS4`=留白mm、`USERS5`=格式（pdf/dwf/jpg/png/plt/eps）、
 环境变量 `BPPLOT_MERGE=1`=合并模式（控制台用，GUI 直接用 BPLOTMERGE）
+
+批打工具：`batch/runall.bat`（串行）与 `batch\BpBatch\BpBatch.exe`（并行/试跑/全局合并），见上文 v0.8 第 6 条；失败判定走插件 `BPPLOT_STATUS_FILE` 状态输出，无需解析日志
 
 ## v0.3 新增（日常出图能力补齐）
 
@@ -196,7 +232,7 @@ cmd /c build.cmd
 
 **方式 A（推荐）：安装脚本 + 注册表按需加载**
 
-Release 的 `BPPlot-v0.7.zip` 解压后双击「安装到本机.cmd」，它做三件事：
+Release 的 `BPPlot-v0.8.zip` 解压后双击「安装到本机.cmd」，它做三件事：
 1. 程序复制到 `%APPDATA%\BPPlot\bin\`（稳定路径）；
 2. 对本机检测到的每个 AutoCAD 版本写入 `HKCU\...\Applications\BPPlot` 按需加载键
    （`LOADCTRLS=2` 命令调用时自动加载 + `COMMANDS` 子键列出全部命令；仅当前用户，免管理员）；
@@ -289,8 +325,11 @@ _.quit _y                                    ; accoreconsole: _y=放弃修改；
 **已完成**（详见上方版本历史）：菜单栏 BP-批量打印（v0.7）｜单张打印预览 BPPREVIEW（v0.7）｜出图对话框 BPLOT（v0.5）｜合成单 PDF+书签（v0.4）｜布局批量出图 BPL（v0.4）｜DWG 拆分 BPSPLIT（v0.4）｜图框学习 BPTEACH+天正 T20 块名兼容（v0.3）｜文件名模板（v0.3）｜黑白打印 monochrome.ctb（v0.2）
 
 **待办**：
-1. 多 DWG 目录遍历——第一步补一个 `for %%f in (*.dwg)` 循环调 accoreconsole 的批处理脚本（含失败清单汇总）；accoreconsole 多进程并行按需评估（并行时每进程需独立 DWG 与输出目录，license 占用翻倍）
-2. 出图预览确认——**单张预览引擎路线已实测打通**（v0.7 BPPREVIEW：复用 BuildPage + `PlotFactory.CreatePreviewEngine`，预览阻塞等待人工关闭）。剩余：对话框内嵌预览入口、批量预览、「预览→确认→落盘」流程（预览引擎按正式参数渲染，确认后可直接落盘避免二次出图）。仅界面模式有效，无头批打以"试跑样本→再全量"替代
+1. pc3 变体库生成（黑底 JPG / 高分辨率 / 直线合并）——机制已就绪（Pc3Factory），需在有界面的
+   机器用 PC3 编辑器手工生成变体后放 `libs/pc3/`
+2. DWF headless 落盘深挖（当前脚本上下文有限制，见上方已知限制）
+3. ObjectARX 2013/2025 SDK 就位后的 2013 基线重编译 + net8 产物编译与 2025+ 机器冒烟
+4. 签名/印章库、实体打印机纸张输出——**明确不做**
 
 **不做**：实体打印机纸张输出——插件定位就是 PDF 出图，设备固定 `DWG To PDF.pc3`，不开放设备选择。
 

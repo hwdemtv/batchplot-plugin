@@ -11,7 +11,7 @@ Copy-Item "$src\bin\PdfSharp.dll" $binDest -Force
 
 Write-Output "2/3 写入按需加载注册表（HKCU，覆盖本机全部 AutoCAD 版本）..."
 $loader = "$binDest\BPPlot.dll"
-$commands = @('BPLOT','BPLOTAUTO','BP1','BPPREVIEW','BPLOTMERGE','BPL','BPSPLIT','BPTEACH','BPREV','BPSELFTEST','BPHELP','BPABOUT')
+$commands = @('BPLOT','BPLOTAUTO','BP1','BPPREVIEW','BPLOTMERGE','BPL','BPSPLIT','BPTEACH','BPREV','BPCHECK','BPCOLOR','BPSELFTEST','BPHELP','BPABOUT')
 $root = 'HKCU:\Software\Autodesk\AutoCAD'
 $written = 0
 if (Test-Path $root) {
