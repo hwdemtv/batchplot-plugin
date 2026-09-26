@@ -1,0 +1,200 @@
+_.pline 0,0 84100,0 84100,59400 0,59400 _c
+_.circle 42050,29700 10000
+_.-text 5000,55000 5000 0 DWG01-A1
+_.pline 200000,0 284100,0 284100,42000 200000,42000 _c
+_.circle 242050,21000 8000
+_.-text 205000,38000 3000 0 DWG01-A2
+_.zoom _e
+_.saveas 2018 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20/gen01.dwg
+_.erase _all
+
+_.pline 0,0 84100,0 84100,59400 0,59400 _c
+_.circle 42050,29700 10000
+_.-text 5000,55000 5000 0 DWG02-A1
+_.pline 200000,0 284100,0 284100,42000 200000,42000 _c
+_.circle 242050,21000 8000
+_.-text 205000,38000 3000 0 DWG02-A2
+_.zoom _e
+_.saveas 2018 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20/gen02.dwg
+_.erase _all
+
+_.pline 0,0 84100,0 84100,59400 0,59400 _c
+_.circle 42050,29700 10000
+_.-text 5000,55000 5000 0 DWG03-A1
+_.pline 200000,0 284100,0 284100,42000 200000,42000 _c
+_.circle 242050,21000 8000
+_.-text 205000,38000 3000 0 DWG03-A2
+_.zoom _e
+_.saveas 2018 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20/gen03.dwg
+_.erase _all
+
+_.pline 0,0 84100,0 84100,59400 0,59400 _c
+_.circle 42050,29700 10000
+_.-text 5000,55000 5000 0 DWG04-A1
+_.pline 200000,0 284100,0 284100,42000 200000,42000 _c
+_.circle 242050,21000 8000
+_.-text 205000,38000 3000 0 DWG04-A2
+_.zoom _e
+_.saveas 2018 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20/gen04.dwg
+_.erase _all
+
+_.pline 0,0 84100,0 84100,59400 0,59400 _c
+_.circle 42050,29700 10000
+_.-text 5000,55000 5000 0 DWG05-A1
+_.pline 200000,0 284100,0 284100,42000 200000,42000 _c
+_.circle 242050,21000 8000
+_.-text 205000,38000 3000 0 DWG05-A2
+_.zoom _e
+_.saveas 2018 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20/gen05.dwg
+_.erase _all
+
+_.pline 0,0 84100,0 84100,59400 0,59400 _c
+_.circle 42050,29700 10000
+_.-text 5000,55000 5000 0 DWG06-A1
+_.pline 200000,0 284100,0 284100,42000 200000,42000 _c
+_.circle 242050,21000 8000
+_.-text 205000,38000 3000 0 DWG06-A2
+_.zoom _e
+_.saveas 2018 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20/gen06.dwg
+_.erase _all
+
+_.pline 0,0 84100,0 84100,59400 0,59400 _c
+_.circle 42050,29700 10000
+_.-text 5000,55000 5000 0 DWG07-A1
+_.pline 200000,0 284100,0 284100,42000 200000,42000 _c
+_.circle 242050,21000 8000
+_.-text 205000,38000 3000 0 DWG07-A2
+_.zoom _e
+_.saveas 2018 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20/gen07.dwg
+_.erase _all
+
+_.pline 0,0 84100,0 84100,59400 0,59400 _c
+_.circle 42050,29700 10000
+_.-text 5000,55000 5000 0 DWG08-A1
+_.pline 200000,0 284100,0 284100,42000 200000,42000 _c
+_.circle 242050,21000 8000
+_.-text 205000,38000 3000 0 DWG08-A2
+_.zoom _e
+_.saveas 2018 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20/gen08.dwg
+_.erase _all
+
+_.pline 0,0 84100,0 84100,59400 0,59400 _c
+_.circle 42050,29700 10000
+_.-text 5000,55000 5000 0 DWG09-A1
+_.pline 200000,0 284100,0 284100,42000 200000,42000 _c
+_.circle 242050,21000 8000
+_.-text 205000,38000 3000 0 DWG09-A2
+_.zoom _e
+_.saveas 2018 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20/gen09.dwg
+_.erase _all
+
+_.pline 0,0 84100,0 84100,59400 0,59400 _c
+_.circle 42050,29700 10000
+_.-text 5000,55000 5000 0 DWG10-A1
+_.pline 200000,0 284100,0 284100,42000 200000,42000 _c
+_.circle 242050,21000 8000
+_.-text 205000,38000 3000 0 DWG10-A2
+_.zoom _e
+_.saveas 2018 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20/gen10.dwg
+_.erase _all
+
+_.pline 0,0 84100,0 84100,59400 0,59400 _c
+_.circle 42050,29700 10000
+_.-text 5000,55000 5000 0 DWG11-A1
+_.pline 200000,0 284100,0 284100,42000 200000,42000 _c
+_.circle 242050,21000 8000
+_.-text 205000,38000 3000 0 DWG11-A2
+_.zoom _e
+_.saveas 2018 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20/gen11.dwg
+_.erase _all
+
+_.pline 0,0 84100,0 84100,59400 0,59400 _c
+_.circle 42050,29700 10000
+_.-text 5000,55000 5000 0 DWG12-A1
+_.pline 200000,0 284100,0 284100,42000 200000,42000 _c
+_.circle 242050,21000 8000
+_.-text 205000,38000 3000 0 DWG12-A2
+_.zoom _e
+_.saveas 2018 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20/gen12.dwg
+_.erase _all
+
+_.pline 0,0 84100,0 84100,59400 0,59400 _c
+_.circle 42050,29700 10000
+_.-text 5000,55000 5000 0 DWG13-A1
+_.pline 200000,0 284100,0 284100,42000 200000,42000 _c
+_.circle 242050,21000 8000
+_.-text 205000,38000 3000 0 DWG13-A2
+_.zoom _e
+_.saveas 2018 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20/gen13.dwg
+_.erase _all
+
+_.pline 0,0 84100,0 84100,59400 0,59400 _c
+_.circle 42050,29700 10000
+_.-text 5000,55000 5000 0 DWG14-A1
+_.pline 200000,0 284100,0 284100,42000 200000,42000 _c
+_.circle 242050,21000 8000
+_.-text 205000,38000 3000 0 DWG14-A2
+_.zoom _e
+_.saveas 2018 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20/gen14.dwg
+_.erase _all
+
+_.pline 0,0 84100,0 84100,59400 0,59400 _c
+_.circle 42050,29700 10000
+_.-text 5000,55000 5000 0 DWG15-A1
+_.pline 200000,0 284100,0 284100,42000 200000,42000 _c
+_.circle 242050,21000 8000
+_.-text 205000,38000 3000 0 DWG15-A2
+_.zoom _e
+_.saveas 2018 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20/gen15.dwg
+_.erase _all
+
+_.pline 0,0 84100,0 84100,59400 0,59400 _c
+_.circle 42050,29700 10000
+_.-text 5000,55000 5000 0 DWG16-A1
+_.pline 200000,0 284100,0 284100,42000 200000,42000 _c
+_.circle 242050,21000 8000
+_.-text 205000,38000 3000 0 DWG16-A2
+_.zoom _e
+_.saveas 2018 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20/gen16.dwg
+_.erase _all
+
+_.pline 0,0 84100,0 84100,59400 0,59400 _c
+_.circle 42050,29700 10000
+_.-text 5000,55000 5000 0 DWG17-A1
+_.pline 200000,0 284100,0 284100,42000 200000,42000 _c
+_.circle 242050,21000 8000
+_.-text 205000,38000 3000 0 DWG17-A2
+_.zoom _e
+_.saveas 2018 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20/gen17.dwg
+_.erase _all
+
+_.pline 0,0 84100,0 84100,59400 0,59400 _c
+_.circle 42050,29700 10000
+_.-text 5000,55000 5000 0 DWG18-A1
+_.pline 200000,0 284100,0 284100,42000 200000,42000 _c
+_.circle 242050,21000 8000
+_.-text 205000,38000 3000 0 DWG18-A2
+_.zoom _e
+_.saveas 2018 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20/gen18.dwg
+_.erase _all
+
+_.pline 0,0 84100,0 84100,59400 0,59400 _c
+_.circle 42050,29700 10000
+_.-text 5000,55000 5000 0 DWG19-A1
+_.pline 200000,0 284100,0 284100,42000 200000,42000 _c
+_.circle 242050,21000 8000
+_.-text 205000,38000 3000 0 DWG19-A2
+_.zoom _e
+_.saveas 2018 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20/gen19.dwg
+_.erase _all
+
+_.pline 0,0 84100,0 84100,59400 0,59400 _c
+_.circle 42050,29700 10000
+_.-text 5000,55000 5000 0 DWG20-A1
+_.pline 200000,0 284100,0 284100,42000 200000,42000 _c
+_.circle 242050,21000 8000
+_.-text 205000,38000 3000 0 DWG20-A2
+_.zoom _e
+_.saveas 2018 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20/gen20.dwg
+_.erase _all
+

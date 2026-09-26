@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.EditorInput;
@@ -238,6 +239,24 @@ namespace BpPlot
 
             SheetIndex.Write(outDir, csvRows, ed);
             ed.WriteMessage(string.Format("\nBPLOT_SUMMARY OK={0} FAIL={1}\n", ok, fail));
+
+            // 机器可读状态（M6 批处理编排用）：BPPLOT_STATUS_FILE 非空时追加一行
+            // DWG=<名>\tOK=n\tFAIL=m\tTIME=...；批打工具据此汇总失败清单，无需解析控制台日志
+            string statusFile = null;
+            try { statusFile = Environment.GetEnvironmentVariable("BPPLOT_STATUS_FILE"); } catch { }
+            if (!string.IsNullOrEmpty(statusFile))
+            {
+                try
+                {
+                    string docName = "未命名";
+                    try { docName = Path.GetFileNameWithoutExtension(doc.Name); } catch { }
+                    File.AppendAllText(statusFile,
+                        string.Format("DWG={0}\tOK={1}\tFAIL={2}\tTIME={3}\r\n",
+                            docName, ok, fail, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")),
+                        Encoding.UTF8);
+                }
+                catch { }
+            }
 
             if (oldBg != null)
             {

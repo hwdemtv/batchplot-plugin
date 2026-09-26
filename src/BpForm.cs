@@ -21,11 +21,13 @@ namespace BpPlot
         public bool Mono = true;
         public bool Merge;
         public new double Margin;          // 打印留白 mm（显式隐藏 Form.Margin）
+        public OutputFormat Format = OutputFormat.Pdf;
 
         DataGridView _grid;
         TextBox _txtDir;
         CheckBox _chkMono, _chkMerge;
         NumericUpDown _numMargin;
+        ComboBox _cmbFormat;
 
         public BpForm(List<FrameInfo> frames, List<Media> medias, int globalScale, string outDir, string dwgName)
         {
@@ -59,8 +61,13 @@ namespace BpPlot
             _chkMerge = new CheckBox { Text = "合成单个 PDF（含图号书签）", Location = new Point(180, 36), AutoSize = true };
             var lblMargin = new Label { Text = "留白 mm(±):", Location = new Point(390, 36), AutoSize = true };
             _numMargin = new NumericUpDown { Location = new Point(478, 33), Width = 70, Minimum = -50, Maximum = 50, DecimalPlaces = 1, Value = 0 };
+            var lblFormat = new Label { Text = "格式:", Location = new Point(560, 36), AutoSize = true };
+            _cmbFormat = new ComboBox { Location = new Point(605, 33), Width = 90, DropDownStyle = ComboBoxStyle.DropDownList };
+            _cmbFormat.Items.AddRange(new object[] { "PDF", "DWF", "JPG", "PNG", "PLT", "EPS" });
+            _cmbFormat.SelectedIndex = 0;
+            var tip = new Label { Text = "任意尺寸纸张仅 PDF/DWF 支持（其余页=纸）", Location = new Point(700, 36), AutoSize = true, ForeColor = Color.Gray };
 
-            top.Controls.AddRange(new Control[] { lblDir, _txtDir, btnDir, _chkMono, _chkMerge, lblMargin, _numMargin });
+            top.Controls.AddRange(new Control[] { lblDir, _txtDir, btnDir, _chkMono, _chkMerge, lblMargin, _numMargin, lblFormat, _cmbFormat, tip });
 
             _grid = new DataGridView
             {
@@ -114,6 +121,8 @@ namespace BpPlot
                 Mono = _chkMono.Checked;
                 Merge = _chkMerge.Checked;
                 Margin = decimal.ToDouble(_numMargin.Value);
+                OutputFormat f;
+                if (FormatProfiles.TryParse("" + _cmbFormat.SelectedItem, out f)) Format = f;
                 ApplyAndClose();
             };
             var btnCancel = new Button { Text = "取消", Location = new Point(700, 8), Width = 60 };

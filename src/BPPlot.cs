@@ -172,6 +172,7 @@ namespace BpPlot
             job.Mono = form.Mono;
             job.Margin = form.Margin;
             job.Merge = form.Merge;
+            job.Format = form.Format;
             PlotRunner.Plot(doc, job);
         }
 
@@ -363,6 +364,7 @@ namespace BpPlot
             job.Mono = ReadMono();
             job.Margin = ReadMargin();
             job.Merge = ReadMerge();
+            job.Format = ReadFormat();
             PlotRunner.Plot(doc, job);
         }
 
@@ -939,6 +941,7 @@ namespace BpPlot
             job.Mono = mono;
             job.Margin = ReadMargin();
             job.Merge = ReadMerge();
+            job.Format = ReadFormat();
             PlotRunner.Plot(doc, job);
         }
 
@@ -963,6 +966,22 @@ namespace BpPlot
         {
             // USERS6 不存在（AutoCAD 只有 USERS1-5），合并开关走环境变量
             return Environment.GetEnvironmentVariable("BPPLOT_MERGE") == "1";
+        }
+
+        // 输出格式（M3 格式矩阵）：USERS5 = pdf/dwf/jpg/png/plt/eps（大小写不敏感，缺省 pdf）
+        OutputFormat ReadFormat()
+        {
+            try
+            {
+                object u5 = Application.GetSystemVariable("USERS5");
+                if (u5 != null)
+                {
+                    OutputFormat f;
+                    if (FormatProfiles.TryParse(u5.ToString(), out f)) return f;
+                }
+            }
+            catch { }
+            return OutputFormat.Pdf;
         }
     }
 }

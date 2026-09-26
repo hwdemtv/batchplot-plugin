@@ -1,0 +1,26 @@
+[跳过] gen01（已有成品，/force 重打）
+[跳过] gen02（已有成品，/force 重打）
+BPPlot 并行批打: 20 个 DWG（待打 18），并发 3，比例 1:100，收尾全局合并
+  注意: 并发 3 进程将占用 3 个 AutoCAD 授权
+[1/18] [成功] gen09
+[2/18] [成功] gen15
+[3/18] [成功] gen03
+[4/18] [成功] gen10
+[5/18] [成功] gen16
+[6/18] [成功] gen04
+[7/18] [成功] gen11
+[8/18] [成功] gen17
+[9/18] [成功] gen05
+[10/18] [成功] gen12
+[11/18] [成功] gen06
+[12/18] [成功] gen18
+[13/18] [成功] gen13
+[14/18] [成功] gen07
+[15/18] [成功] gen19
+[16/18] [成功] gen14
+[17/18] [成功] gen08
+[18/18] [成功] gen20
+全局合并(20 个 DWG): C:\Users\hwdem\.zcode\workspace\default\batchplot-plugin\test\gen20_out\全部合并.pdf
+
+===== 批打完成: 待打 18，成功 18，失败 0，用时 00:00:19 =====
+输出: C:\Users\hwdem\.zcode\workspace\default\batchplot-plugin\test\gen20_out

@@ -1,0 +1,64 @@
+﻿Redirect stdout (file: C:\Users\hwdem\AppData\Local\Temp\accc153842).
+AcCoreConsole: StdOutConsoleMode: processed-output: disabled,auto
+AutoCAD Core Engine Console - Copyright 2022 Autodesk, Inc.  All rights reserved. (T.53.0.0)
+
+Execution Path:
+D:\Program Files\AutoCAD 2023\AutoCAD 2023\accoreconsole.exe
+Current Directory: C:\Users\hwdem\.zcode\workspace\default\batchplot-plugin
+
+Version Number: T.53.0.0 (UNICODE)
+LogFilePath has been set to the working folder.
+CoreHeartBeat
+正在重生成模型。
+CoreHeartBeat
+
+**** 系统变量更改 ****
+已从首选值更改 2 个监视系统变量。使用 SYSVARMONITOR 命令以查看更改。
+
+
+AutoCAD 菜单实用工具 已加载。
+命令:
+命令:
+
+命令:
+命令: (setvar "secureload" 0)
+0
+
+命令: (setvar "filedia" 0)
+0
+
+命令: (setvar "users1" "100")
+"100"
+
+命令: (setvar "users2" "C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20_out/_tmp/gen12_ce4b7c2c")
+"C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20_out/_tmp/gen12_ce4b7c2c"
+
+命令: (command "_.netload" "C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/BPPlot.dll")
+_.netload 程序集文件名: C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/BPPlot.dll
+BPLOT v0.8: 2 个图框，比例 1:100，黑白，合成单PDF，输出 C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20_out/_tmp/gen12_ce4b7c2c
+黑白打印样式: monochrome.ctb
+有效打印区域:  594.00 宽 X 841.00 高
+
+正在打印视口 2。
+CoreHeartBeat
+  [OK] #第1页
+有效打印区域:  420.00 宽 X 841.00 高
+
+正在打印视口 2。
+  [OK] #第2页
+  [crop] #第1页 -> 真实图幅 841x594mm
+  [crop] #第2页 -> 真实图幅 841x420mm
+合并 PDF(2页,含书签): C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20_out/_tmp/gen12_ce4b7c2c\gen12_合并.pdf
+纸张统计: A1x2（A4当量 16 张）
+目录已导出: C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20_out/_tmp/gen12_ce4b7c2c\图纸目录.csv
+Excel 目录已导出: C:/Users/hwdem/.zcode/workspace/default/batchplot-plugin/test/gen20_out/_tmp/gen12_ce4b7c2c\图纸目录.xls
+
+BPLOT_SUMMARY OK=2 FAIL=0
+
+命令: nil
+
+命令: _.quit _y
+是否确实要放弃对图形所做的全部修改？? <N> _y
+
+LogFilePath has been restored to ''.
+ERROR: Can't delete temp file C:\Users\hwdem\AppData\Local\Temp\accc153842. (errno=13).
