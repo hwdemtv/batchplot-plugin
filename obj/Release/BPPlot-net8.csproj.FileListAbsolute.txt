@@ -1,0 +1,13 @@
+C:\Users\hwdem\.zcode\workspace\default\batchplot-plugin\obj\Release\BPPlot-net8.csproj.AssemblyReference.cache
+C:\Users\hwdem\.zcode\workspace\default\batchplot-plugin\obj\Release\BPPlot-net8.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\hwdem\.zcode\workspace\default\batchplot-plugin\obj\Release\BPPlot-net8.AssemblyInfoInputs.cache
+C:\Users\hwdem\.zcode\workspace\default\batchplot-plugin\obj\Release\BPPlot-net8.AssemblyInfo.cs
+C:\Users\hwdem\.zcode\workspace\default\batchplot-plugin\obj\Release\BPPlot-net8.csproj.CoreCompileInputs.cache
+C:\Users\hwdem\.zcode\workspace\default\batchplot-plugin\obj\Release\BPPlot-net8.sourcelink.json
+C:\Users\hwdem\.zcode\workspace\default\batchplot-plugin\bin\Release\BPPlot.deps.json
+C:\Users\hwdem\.zcode\workspace\default\batchplot-plugin\bin\Release\BPPlot.dll
+C:\Users\hwdem\.zcode\workspace\default\batchplot-plugin\bin\Release\BPPlot.pdb
+C:\Users\hwdem\.zcode\workspace\default\batchplot-plugin\obj\Release\BPPlot.dll
+C:\Users\hwdem\.zcode\workspace\default\batchplot-plugin\obj\Release\refint\BPPlot.dll
+C:\Users\hwdem\.zcode\workspace\default\batchplot-plugin\obj\Release\BPPlot.pdb
+C:\Users\hwdem\.zcode\workspace\default\batchplot-plugin\obj\Release\ref\BPPlot.dll

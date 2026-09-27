@@ -45,8 +45,10 @@ using PdfSharp.Drawing;
 #if ACAD_NET8
 // net8（AutoCAD 2025+）：Application 静态类移至 Core
 using AcadApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
+using AcadGuiApp = Autodesk.AutoCAD.ApplicationServices.Application;
 #else
 using AcadApp = Autodesk.AutoCAD.ApplicationServices.Application;
+using AcadGuiApp = Autodesk.AutoCAD.ApplicationServices.Application;
 #endif
 
 namespace BpPlot
@@ -167,7 +169,7 @@ namespace BpPlot
             if (medias.Count == 0) { ed.WriteMessage("\nBPLOT: 打印设备无可用毫米纸张\n"); return; }
 
             BpForm form = new BpForm(frames, medias, globalScale, outDir, Path.GetFileName(db.Filename), doc);
-            AcadApp.ShowModalDialog(form);
+            AcadGuiApp.ShowModalDialog(form);
             if (form.DialogResult != System.Windows.Forms.DialogResult.OK || form.Selected == null
                 || form.Selected.Count == 0) return;
 

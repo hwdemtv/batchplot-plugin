@@ -19,8 +19,10 @@ using Autodesk.AutoCAD.Interop;
 #if ACAD_NET8
 // net8（AutoCAD 2025+）：Application 静态类移至 Core
 using AcadApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
+using AcadGuiApp = Autodesk.AutoCAD.ApplicationServices.Application;
 #else
 using AcadApp = Autodesk.AutoCAD.ApplicationServices.Application;
+using AcadGuiApp = Autodesk.AutoCAD.ApplicationServices.Application;
 #endif
 
 
@@ -53,7 +55,7 @@ namespace BpPlot
         {
             try
             {
-                AcadApplication app = (AcadApplication)AcadApp.AcadApplication;
+                AcadApplication app = (AcadApplication)AcadGuiApp.AcadApplication;
                 if (app == null) return;
 
                 // 已加载的同名菜单组：就地刷新宏（DLL 挪动/升级后路径保持最新），需要时重新挂栏

@@ -43,8 +43,8 @@
     <Reference Include="acdbmgd"><HintPath>$(ARX2025)\acdbmgd.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="accoremgd"><HintPath>$(ARX2025)\accoremgd.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="AcCui"><HintPath>$(ARX2025)\AcCui.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="Autodesk.AutoCAD.Interop"><HintPath>$(ARX2025)\Autodesk.AutoCAD.Interop.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="Autodesk.AutoCAD.Interop.Common"><HintPath>$(ARX2025)\Autodesk.AutoCAD.Interop.Common.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Autodesk.AutoCAD.Interop"><HintPath>$(ARX2025)\..\inc-x64\Autodesk.AutoCAD.Interop.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Autodesk.AutoCAD.Interop.Common"><HintPath>$(ARX2025)\..\inc-x64\Autodesk.AutoCAD.Interop.Common.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 
   <ItemGroup>
