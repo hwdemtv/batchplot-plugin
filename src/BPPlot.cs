@@ -121,6 +121,7 @@ namespace BpPlot
             if (doc == null) return;
             Editor ed = doc.Editor;
             Database db = doc.Database;
+            BPConfig.Reload();   // 手编 config.json 在下一次命令生效（BPTEACH/导入后磁盘为准）
 
             List<FrameInfo> frames;
             using (Transaction tr = db.TransactionManager.StartTransaction())
@@ -148,6 +149,8 @@ namespace BpPlot
                 if (u2 != null) outDir = u2.ToString().Trim();
             }
             catch { }
+            // USERS2 是通用变量，其他插件可能存了非路径文本：不像路径就不当输出目录
+            if (outDir.Length > 0 && !LooksLikePath(outDir)) outDir = "";
             if (outDir.Length == 0) outDir = PlotRunner.DefaultOutDir(db, "PDF_OUT");
 
             // 探测纸张表（detached 对象，不动当前布局）；设备缺失时明确报错而非异常弹窗
@@ -190,6 +193,7 @@ namespace BpPlot
         {
             Document doc = AcadApp.DocumentManager.MdiActiveDocument;
             if (doc == null) return;
+            BPConfig.Reload();
 
             int scale = 100;
             string outDir = "";
@@ -202,9 +206,11 @@ namespace BpPlot
                     if (int.TryParse(u1.ToString(), out v) && v >= 1) scale = v;
                 }
                 object u2 = AcadApp.GetSystemVariable("USERS2");
-                if (u2 != null) outDir = u2.ToString();
+                if (u2 != null) outDir = u2.ToString().Trim();
             }
             catch { }
+            // GUI 下 USERS2 若被其他插件占了存非路径文本，不当输出目录（回退 DWG 所在目录）
+            if (!LooksLikePath(outDir)) outDir = "";
 
             Run(doc, true, scale, outDir);
         }
@@ -216,6 +222,7 @@ namespace BpPlot
             Document doc = AcadApp.DocumentManager.MdiActiveDocument;
             if (doc == null) return;
             Editor ed = doc.Editor;
+            BPConfig.Reload();   // 手编内容先入内存，学习结果与其合并后再落盘
             PromptEntityOptions peo = new PromptEntityOptions("\n选择一个图框块: ");
             PromptEntityResult per = ed.GetEntity(peo);
             if (per.Status != PromptStatus.OK) return;
@@ -283,49 +290,58 @@ namespace BpPlot
             string dateNew = dr.StringResult == null ? "" : dr.StringResult.Trim();
             if (dateNew.Length == 0) dateNew = DateTime.Now.ToString("yyyy.MM.dd");
 
-            int changed = 0, frames = 0;
+            int changed = 0, frames = 0, skipped = 0;
             using (DocumentLock dl = doc.LockDocument())
             using (Transaction tr = doc.Database.TransactionManager.StartTransaction())
             {
                 foreach (SelectedObject so in psr.Value)
                 {
                     if (so == null) continue;
-                    BlockReference br = tr.GetObject(so.ObjectId, OpenMode.ForWrite) as BlockReference;
-                    if (br == null) continue;
-                    frames++;
-                    foreach (ObjectId id in br.AttributeCollection)
+                    try
                     {
-                        AttributeReference ar = tr.GetObject(id, OpenMode.ForWrite) as AttributeReference;
-                        if (ar == null || ar.Tag == null) continue;
-                        string tag = ar.Tag;
-                        string u = tag.ToUpperInvariant();
-                        bool isRev = FrameCollector.TagMatch(BPConfig.Current.RevTags, tag) || tag.Contains("版次") || u.Contains("REV");
-                        bool isDate = FrameCollector.TagMatch(BPConfig.Current.DateTags, tag) || tag.Contains("日期") || u.Contains("DATE");
-                        if (isRev)
+                        BlockReference br = tr.GetObject(so.ObjectId, OpenMode.ForWrite) as BlockReference;
+                        if (br == null) continue;
+                        frames++;
+                        foreach (ObjectId id in br.AttributeCollection)
                         {
-                            string v = revNew;
-                            if (v.Length == 0)
+                            AttributeReference ar = tr.GetObject(id, OpenMode.ForWrite) as AttributeReference;
+                            if (ar == null || ar.Tag == null) continue;
+                            string tag = ar.Tag;
+                            string u = tag.ToUpperInvariant();
+                            bool isRev = FrameCollector.TagMatch(BPConfig.Current.RevTags, tag) || tag.Contains("版次") || u.Contains("REV");
+                            bool isDate = FrameCollector.TagMatch(BPConfig.Current.DateTags, tag) || tag.Contains("日期") || u.Contains("DATE");
+                            if (isRev)
                             {
-                                int cur, n;
-                                if (int.TryParse((ar.TextString ?? "").Trim(), out cur)) n = cur + 1;
-                                else n = 1;
-                                v = n.ToString();
+                                string v = revNew;
+                                if (v.Length == 0)
+                                {
+                                    int cur, n;
+                                    if (int.TryParse((ar.TextString ?? "").Trim(), out cur)) n = cur + 1;
+                                    else n = 1;
+                                    v = n.ToString();
+                                }
+                                ed.WriteMessage("  " + tag + ": " + (ar.TextString ?? "") + " -> " + v + "\n");
+                                ar.TextString = v;
+                                changed++;
                             }
-                            ed.WriteMessage("  " + tag + ": " + (ar.TextString ?? "") + " -> " + v + "\n");
-                            ar.TextString = v;
-                            changed++;
+                            else if (isDate)
+                            {
+                                ed.WriteMessage("  " + tag + ": " + (ar.TextString ?? "") + " -> " + dateNew + "\n");
+                                ar.TextString = dateNew;
+                                changed++;
+                            }
                         }
-                        else if (isDate)
-                        {
-                            ed.WriteMessage("  " + tag + ": " + (ar.TextString ?? "") + " -> " + dateNew + "\n");
-                            ar.TextString = dateNew;
-                            changed++;
-                        }
+                    }
+                    catch (System.Exception)
+                    {
+                        skipped++;   // 图层锁定/实体不可写：跳过该图框，不再拖垮整条命令
                     }
                 }
                 tr.Commit();
             }
-            ed.WriteMessage("BPREV: " + frames + " 个图框，更新 " + changed + " 处属性（U 命令可整体撤销）\n");
+            ed.WriteMessage("BPREV: " + frames + " 个图框，更新 " + changed + " 处属性"
+                + (skipped > 0 ? "，跳过 " + skipped + " 个（图层锁定/不可写）" : "")
+                + "（U 命令可整体撤销）\n");
         }
 
         // ---------- 真彩转索引色（M7 质量辅助：黑白打印样式只作用于索引色的前置修复） ----------
@@ -341,7 +357,7 @@ namespace BpPlot
             PromptSelectionResult psr = ed.GetSelection();
             if (psr.Status != PromptStatus.OK) return;
 
-            int scanned = 0, changed = 0;
+            int scanned = 0, changed = 0, skipped = 0;
             using (DocumentLock dl = doc.LockDocument())
             using (Transaction tr = doc.Database.TransactionManager.StartTransaction())
             {
@@ -357,15 +373,22 @@ namespace BpPlot
                     short aci;
                     try { aci = EntityColor.LookUpAci(rgb.R, rgb.G, rgb.B); }   // 最近邻 ACI（24bit→256）
                     catch { continue; }
-                    ent.UpgradeOpen();
-                    ent.Color = Color.FromColorIndex(ColorMethod.ByAci, aci);
-                    changed++;
+                    try
+                    {
+                        ent.UpgradeOpen();
+                        ent.Color = Color.FromColorIndex(ColorMethod.ByAci, aci);
+                        changed++;
+                    }
+                    catch (System.Exception)
+                    {
+                        skipped++;   // 图层锁定等：跳过该实体，不再回滚整条命令
+                    }
                 }
                 tr.Commit();
             }
             ed.WriteMessage(string.Format(
-                "BPCOLOR: 扫描 {0} 个实体，真彩→索引 {1} 个（U 可撤销）；ByLayer/ByBlock 未动\n",
-                scanned, changed));
+                "BPCOLOR: 扫描 {0} 个实体，真彩→索引 {1} 个{2}（U 可撤销）；ByLayer/ByBlock 未动\n",
+                scanned, changed, skipped > 0 ? "，跳过 " + skipped + " 个（锁定/不可写）" : ""));
         }
 
         // ---------- 单张快打：默认参数，选完即出 ----------
@@ -376,6 +399,7 @@ namespace BpPlot
             if (doc == null) return;
             Editor ed = doc.Editor;
             ed.WriteMessage("\nBP1 单张快打：选择图框（任意实体，空格/回车确认）\n");
+            BPConfig.Reload();
 
             int scale = 100;
             string outDir = "";
@@ -389,9 +413,10 @@ namespace BpPlot
             try
             {
                 object u2 = AcadApp.GetSystemVariable("USERS2");
-                if (u2 != null) outDir = u2.ToString();
+                if (u2 != null) outDir = u2.ToString().Trim();
             }
             catch { }
+            if (!LooksLikePath(outDir)) outDir = "";   // USERS2 存了非路径文本时回退默认目录
 
             Database db = doc.Database;
             List<FrameInfo> frames;
@@ -472,6 +497,7 @@ namespace BpPlot
             Editor ed = doc.Editor;
             Database db = doc.Database;
             const string CheckLayer = "BPLOT_CHECK";
+            BPConfig.Reload();
 
             // 图框来源：手选（回车结束）；未选则自动识别（与 BPLOT/BPLOTAUTO 同口径）
             List<FrameInfo> frames;
@@ -956,8 +982,10 @@ namespace BpPlot
             Editor ed = doc.Editor;
             Database db = doc.Database;
 
-            if (outDir == null || outDir.Length == 0)
-                outDir = Path.Combine(Path.GetDirectoryName(db.Filename), "PDF_OUT");
+            // 默认目录走 DefaultOutDir：未保存图纸（无路径）回退"我的文档"，
+            // 直接 Path.GetDirectoryName 会得到 null 再 Combine 抛异常
+            if (outDir == null || outDir.Trim().Length == 0)
+                outDir = PlotRunner.DefaultOutDir(db, "PDF_OUT");
 
             List<FrameInfo> frames;
             using (Transaction tr = db.TransactionManager.StartTransaction())
@@ -992,6 +1020,14 @@ namespace BpPlot
             job.Merge = ReadMerge();
             job.Format = ReadFormat();
             PlotRunner.Plot(doc, job);
+        }
+
+        // 是否像文件系统路径（含盘符或分隔符）。USERS1-5 是通用变量，GUI 下可能被
+        // 其他插件拿来存任意文本；只认"像路径"的值，避免拿一段文字去建输出目录
+        static bool LooksLikePath(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            return s.IndexOf(':') >= 0 || s.IndexOf('\\') >= 0 || s.IndexOf('/') >= 0;
         }
 
         double ReadMargin()

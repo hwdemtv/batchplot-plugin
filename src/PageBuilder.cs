@@ -49,7 +49,9 @@ namespace BpPlot
                 double maxA = 0;
                 foreach (Media m in medias)
                     if (m.W * m.H > maxA) { maxA = m.W * m.H; best = m; }
-                rot = 0;
+                // 回退布满：按图框横竖选旋转（毫米纸型按竖版命名存储，横向长图幅
+                // 旋转 90° 后可容纳的图幅约为不旋转的 1.41 倍；旧版固定 0° 会浪费 29% 纸面）
+                rot = nw > nh ? 90 : 0;
             }
             else if (rot == 90
                 ? (best.H < nw - 0.01 || best.W < nh - 0.01)

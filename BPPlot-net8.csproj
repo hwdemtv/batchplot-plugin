@@ -17,6 +17,9 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <!-- 把 NuGet 依赖（PdfSharp 6.x 及其 Microsoft.Extensions.* 引用链）复制到输出目录：
+         AutoCAD net8 插件部署要求依赖与 BPPlot.dll 同目录，缺件会在 2025+ 机器上加载失败 -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <Version>0.8.0</Version>
   </PropertyGroup>
 

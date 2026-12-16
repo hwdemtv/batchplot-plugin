@@ -161,17 +161,26 @@ namespace BpPlot
         }
 
         // 图号/图名标签判定（CollectFrames 兜底扫描与 BPTEACH 分类共用）
-        // 图号排除 TITLE/NAME（DRAWINGTITLE 不再被误归为图号）；"NO" 仅匹配词尾（NOTES 不再误归，DWGNO/SHEETNO 仍命中）
+        // 图号排除 TITLE/NAME（DRAWINGTITLE 不再被误归为图号）；"NO" 仅匹配词尾（NOTES 不再误归，DWGNO/SHEETNO 仍命中）；
+        // 图号排除版次/日期/比例类（REVNO/REV_NO/DWG_DATE/SCALENO 不再误归为图号）
         public static bool IsNumberTag(string tag, string u)
         {
             if (tag.Contains("图号")) return true;
             if (u.Contains("TITLE") || u.Contains("NAME") || tag.Contains("图名")) return false;
+            if (u.Contains("REV") || u.Contains("VERSION") || u.Contains("DATE") || u.Contains("SCALE")) return false;
             return u.Contains("DWG") || u.EndsWith("NO", StringComparison.Ordinal);
         }
 
+        // 图名排除计数/序号类（SHEET_NO/SHEETS/SHEET_COUNT 不再被当成图名）
         public static bool IsNameTag(string tag, string u)
         {
-            return tag.Contains("图名") || u.Contains("SHEET") || u.Contains("TITLE");
+            if (tag.Contains("图名")) return true;
+            if (u.EndsWith("NO", StringComparison.Ordinal) || u.EndsWith("NOS", StringComparison.Ordinal)
+                || u.EndsWith("NUM", StringComparison.Ordinal) || u.EndsWith("NUMBER", StringComparison.Ordinal)
+                || u.EndsWith("COUNT", StringComparison.Ordinal) || u.EndsWith("TOTAL", StringComparison.Ordinal)
+                || u == "SHEETS")   // 复数 = 张数计数，不是图名
+                return false;
+            return u.Contains("SHEET") || u.Contains("TITLE");
         }
 
         // 从图框属性取值：按配置标签精确匹配（大小写不敏感）

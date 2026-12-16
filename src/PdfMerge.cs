@@ -39,9 +39,21 @@ namespace BpPlot
                             + "（该页可能出图失败），已跳过";
                         continue;
                     }
-                    PdfDocument src = PdfReader.Open(t.File, PdfDocumentOpenMode.Import);
-                    opened.Add(src);
-                    PdfPage pg = outDoc.AddPage(src.Pages[0]);
+                    // 单页损坏（写入中断等）只跳过该页，不拖垮整本合并
+                    PdfDocument src;
+                    PdfPage pg;
+                    try
+                    {
+                        src = PdfReader.Open(t.File, PdfDocumentOpenMode.Import);
+                        opened.Add(src);
+                        pg = outDoc.AddPage(src.Pages[0]);
+                    }
+                    catch (System.Exception ex)
+                    {
+                        error = (error == null ? "" : error + "；") + "损坏页已跳过 "
+                            + System.IO.Path.GetFileNameWithoutExtension(t.File) + ": " + ex.Message;
+                        continue;
+                    }
                     if (groupByDwg)
                     {
                         string grp = t.Group ?? "";

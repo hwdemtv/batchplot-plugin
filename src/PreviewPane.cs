@@ -12,6 +12,11 @@ using System.Windows.Forms;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.PlottingServices;
+#if ACAD_NET8
+using AcadApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
+#else
+using AcadApp = Autodesk.AutoCAD.ApplicationServices.Application;
+#endif
 
 namespace BpPlot
 {
@@ -78,6 +83,10 @@ namespace BpPlot
             string dir = Path.Combine(Path.GetTempPath(), "BPPlotPreview");
             Directory.CreateDirectory(dir);
             string file = Path.Combine(dir, "pv_" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".png");
+            // BACKGROUNDPLOT 默认 1 时引擎异步落盘，PNG 试打可能拿不到文件（与 PlotRunner 同口径置 0，用后恢复）
+            object oldBg = null;
+            try { oldBg = AcadApp.GetSystemVariable("BACKGROUNDPLOT"); AcadApp.SetSystemVariable("BACKGROUNDPLOT", 0); }
+            catch { }
             try
             {
                 PlotSettingsValidator val = PlotSettingsValidator.Current;
@@ -113,11 +122,14 @@ namespace BpPlot
                 finally { try { pe.EndPlot(null); } catch { } }
 
                 if (!File.Exists(file)) return null;
+                // 复制成独立 Bitmap：GDI+ 的 Image 与底层流生命周期耦合，先复制再关流/删文件最稳
                 using (var fs = new FileStream(file, FileMode.Open, FileAccess.Read))
-                    return System.Drawing.Image.FromStream(fs);   // 拷贝入内存后解除文件占用
+                using (Image tmp = Image.FromStream(fs))
+                    return new Bitmap(tmp);
             }
             finally
             {
+                try { if (oldBg != null) AcadApp.SetSystemVariable("BACKGROUNDPLOT", oldBg); } catch { }
                 try { if (File.Exists(file)) File.Delete(file); } catch { }
             }
         }

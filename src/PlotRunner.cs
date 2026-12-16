@@ -237,23 +237,32 @@ namespace BpPlot
                         }
                     }
 
-                    // 合并模式：PdfSharp 合成单文件（页序=目录顺序，书签=图号图名文件名）
+                    // 合并模式：PdfSharp 合成单文件（页序=目录顺序，书签=图号图名文件名）。
+                    // 只并入出图成功（OK）的页：失败页若残留上次运行的同名旧 PDF，混进新册会被误当成新图
                     if (merge && pages.Count > 0)
                     {
                         foreach (object[] p in pages)
+                        {
+                            if (((string[])p[3])[6] != "OK") continue;   // 出图失败的页不进册
                             mergeItems.Add(new MergeItem
                             {
                                 File = Path.Combine(outDir, (string)p[1] + "." + prof.Ext),
                                 Bookmark = (string)p[1],
                                 Group = null
                             });
-                        string mergeErr;
-                        if (PdfMerge.Merge(mergeItems, mergedPath,
-                            Path.GetFileNameWithoutExtension(doc.Name), false, out mergeErr))
-                            ed.WriteMessage("合并 " + prof.Ext.ToUpperInvariant() + "(" + mergeItems.Count + "页,含书签): " + mergedPath + "\n");
+                        }
+                        if (mergeItems.Count > 0)
+                        {
+                            string mergeErr;
+                            if (PdfMerge.Merge(mergeItems, mergedPath,
+                                Path.GetFileNameWithoutExtension(doc.Name), false, out mergeErr))
+                                ed.WriteMessage("合并 " + prof.Ext.ToUpperInvariant() + "(" + mergeItems.Count + "页,含书签): " + mergedPath + "\n");
+                            else
+                                ed.WriteMessage("PDF 合并失败: " + mergeErr
+                                    + "（保留逐页文件；若提示找不到 PdfSharp 请确认其与 BPPlot.dll 同目录）\n");
+                        }
                         else
-                            ed.WriteMessage("PDF 合并失败: " + mergeErr
-                                + "（保留逐页文件；若提示找不到 PdfSharp 请确认其与 BPPlot.dll 同目录）\n");
+                            ed.WriteMessage("本次无出图成功页，跳过合并\n");
                     }
                     foreach (object[] p in pages) csvRows.Add((string[])p[3]);
                     tr.Commit();

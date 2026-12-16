@@ -187,7 +187,13 @@ namespace BpPlot
                 if (!File.Exists(p)) return c;
                 string s = File.ReadAllText(p);
                 Dictionary<string, object> map;
-                if (!JsonParseObject(s, out map)) return c;   // 解析失败保持默认（坏配置静默回退）
+                if (!JsonParseObject(s, out map))
+                {
+                    // 解析失败保持默认（坏配置静默回退），但留一行日志便于发现
+                    //（否则 BPTEACH 下次 Save 会用默认值覆盖用户手编内容而不自知）
+                    TryLog("config.json 解析失败，已忽略并使用默认配置: " + p);
+                    return c;
+                }
                 FillList(map, "frameBlocks", c.FrameBlocks);
                 FillList(map, "numberTags", c.NumberTags);
                 FillList(map, "nameTags", c.NameTags);
@@ -247,6 +253,18 @@ namespace BpPlot
             }
             sb.Append("\n}\n");
             File.WriteAllText(FilePath(), sb.ToString(), Encoding.UTF8);
+        }
+
+        // 轻量留痕：%APPDATA%\BPPlot\log.txt（失败不抛出，不影响主流程）
+        static void TryLog(string msg)
+        {
+            try
+            {
+                File.AppendAllText(
+                    Path.Combine(Path.GetDirectoryName(FilePath()), "log.txt"),
+                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + msg + "\r\n", Encoding.UTF8);
+            }
+            catch { }
         }
 
         static void FillList(Dictionary<string, object> map, string key, List<string> target)
@@ -372,7 +390,13 @@ namespace BpPlot
                     if (!ok) return null;
                     list.Add(item);
                     i = JsonSkipWs(s, i);
-                    if (i < s.Length && s[i] == ',') { i = JsonSkipWs(s, i + 1); continue; }
+                    if (i < s.Length && s[i] == ',')
+                    {
+                        i = JsonSkipWs(s, i + 1);
+                        // 容忍尾逗号（手编常见笔误）
+                        if (i < s.Length && s[i] == ']') { i++; ok = true; return list; }
+                        continue;
+                    }
                     if (i < s.Length && s[i] == ']') { i++; ok = true; return list; }
                     return null;
                 }
@@ -394,11 +418,25 @@ namespace BpPlot
                     if (!ok) return null;
                     map[key] = val;
                     i = JsonSkipWs(s, i);
-                    if (i < s.Length && s[i] == ',') { i = JsonSkipWs(s, i + 1); continue; }
+                    if (i < s.Length && s[i] == ',')
+                    {
+                        i = JsonSkipWs(s, i + 1);
+                        // 容忍尾逗号（手编常见笔误，旧版整份解析失败静默回退默认）
+                        if (i < s.Length && s[i] == '}') { i++; ok = true; return map; }
+                        continue;
+                    }
                     if (i < s.Length && s[i] == '}') { i++; ok = true; return map; }
                     return null;
                 }
             }
+            // 字面量：true/false/null（手编 JSON 常见；旧版遇之整份解析失败静默回退默认）。
+            // 布尔落成 1.0/0.0（消费方 AsDouble 可读），null 落成空值（各消费方按"缺省"处理）
+            if (c == 't' && i + 4 <= s.Length && string.CompareOrdinal(s, i, "true", 0, 4) == 0)
+            { i += 4; ok = true; return 1.0; }
+            if (c == 'f' && i + 5 <= s.Length && string.CompareOrdinal(s, i, "false", 0, 5) == 0)
+            { i += 5; ok = true; return 0.0; }
+            if (c == 'n' && i + 4 <= s.Length && string.CompareOrdinal(s, i, "null", 0, 4) == 0)
+            { i += 4; ok = true; return null; }
             int k = i;
             while (k < s.Length && "-+.0123456789eE".IndexOf(s[k]) >= 0) k++;
             if (k == i) return null;

@@ -76,7 +76,7 @@ namespace BpPlot
             _cmbFormat = new ComboBox { Location = new Point(575, 33), Width = 90, DropDownStyle = ComboBoxStyle.DropDownList };
             _cmbFormat.Items.AddRange(new object[] { "PDF", "DWF", "JPG", "PNG", "PLT", "EPS" });
             _cmbFormat.SelectedIndex = 0;
-            var lblFmtTip = new Label { Text = "任意尺寸纸张仅 PDF/DWF", Location = new Point(672, 36), AutoSize = true, ForeColor = Color.Gray };
+            var lblFmtTip = new Label { Text = "任意尺寸纸张仅 PDF", Location = new Point(672, 36), AutoSize = true, ForeColor = Color.Gray };
             var btnCfgOut = new Button { Text = "导出配置", Location = new Point(940, 5), Width = 76 };
             btnCfgOut.Click += delegate { ExportConfig(); };
             var btnCfgIn = new Button { Text = "导入配置", Location = new Point(1022, 5), Width = 76 };
@@ -97,13 +97,16 @@ namespace BpPlot
                 MultiSelect = true,
                 EditMode = DataGridViewEditMode.EditOnKeystrokeOrF2
             };
-            var cSel = new DataGridViewCheckBoxColumn { HeaderText = "出图", Name = "sel", Width = 46 };
-            var cSeq = new DataGridViewTextBoxColumn { HeaderText = "序号", Name = "seq", ReadOnly = true, Width = 44, FillWeight = 6, DefaultCellStyle = { Alignment = DataGridViewContentAlignment.MiddleCenter } };
-            var cNum = new DataGridViewTextBoxColumn { HeaderText = "图号▼重编", Name = "num", ReadOnly = true, FillWeight = 12, ToolTipText = "点击列头：全表图号重编" };
-            var cTitle = new DataGridViewTextBoxColumn { HeaderText = "图名", Name = "title", ReadOnly = true, FillWeight = 20 };
-            var cScale = new DataGridViewTextBoxColumn { HeaderText = "比例▼统一", Name = "scale", FillWeight = 9, ToolTipText = "点击列头：全表统一比例", DefaultCellStyle = { Alignment = DataGridViewContentAlignment.MiddleCenter } };
-            var cName = new DataGridViewTextBoxColumn { HeaderText = "输出文件名(可改)", Name = "fname", FillWeight = 24 };
-            var cPaper = new DataGridViewTextBoxColumn { HeaderText = "纸张预览", Name = "paper", ReadOnly = true, FillWeight = 20 };
+            // 全列禁排序（NotSortable）：点击列头自动排序会把 _grid.Rows[i] 与 _frames[i] 错位，
+            // 比例/文件名/勾选/批量回写都会落到错误的图框上（点「比例」「图号」列头触发的是
+            // 统一比例/重编功能，更不允许排序吞掉点击）
+            var cSel = new DataGridViewCheckBoxColumn { HeaderText = "出图", Name = "sel", Width = 46, SortMode = DataGridViewColumnSortMode.NotSortable };
+            var cSeq = new DataGridViewTextBoxColumn { HeaderText = "序号", Name = "seq", ReadOnly = true, Width = 44, FillWeight = 6, SortMode = DataGridViewColumnSortMode.NotSortable, DefaultCellStyle = { Alignment = DataGridViewContentAlignment.MiddleCenter } };
+            var cNum = new DataGridViewTextBoxColumn { HeaderText = "图号▼重编", Name = "num", ReadOnly = true, FillWeight = 12, SortMode = DataGridViewColumnSortMode.NotSortable, ToolTipText = "点击列头：全表图号重编" };
+            var cTitle = new DataGridViewTextBoxColumn { HeaderText = "图名", Name = "title", ReadOnly = true, FillWeight = 20, SortMode = DataGridViewColumnSortMode.NotSortable };
+            var cScale = new DataGridViewTextBoxColumn { HeaderText = "比例▼统一", Name = "scale", FillWeight = 9, SortMode = DataGridViewColumnSortMode.NotSortable, ToolTipText = "点击列头：全表统一比例", DefaultCellStyle = { Alignment = DataGridViewContentAlignment.MiddleCenter } };
+            var cName = new DataGridViewTextBoxColumn { HeaderText = "输出文件名(可改)", Name = "fname", FillWeight = 24, SortMode = DataGridViewColumnSortMode.NotSortable };
+            var cPaper = new DataGridViewTextBoxColumn { HeaderText = "纸张预览", Name = "paper", ReadOnly = true, FillWeight = 20, SortMode = DataGridViewColumnSortMode.NotSortable };
             _grid.Columns.AddRange(new DataGridViewColumn[] { cSel, cSeq, cNum, cTitle, cScale, cName, cPaper });
             _grid.CellValueChanged += delegate(object s, DataGridViewCellEventArgs e)
             {
@@ -365,28 +368,43 @@ namespace BpPlot
             if (!onlySelected)
                 foreach (DataGridViewRow r in _grid.Rows) target.Add(r.Index);
 
-            int no = start;
+            int no = start, writeErr = 0;
             foreach (int i in target)
             {
                 string num = prefix + no.ToString().PadLeft(width, '0');
                 no++;
-                _grid.Rows[i].Cells["num"].Value = num;
-                _frames[i].Number = num;
+                FrameInfo f = _frames[i];
+                DataGridViewRow r = _grid.Rows[i];
+                int seq;
+                if (!int.TryParse("" + r.Cells["seq"].Value, out seq)) seq = i + 1;
+                int sc;
+                if (!int.TryParse("" + r.Cells["scale"].Value, out sc) || sc < 1) sc = _globalScale;
+                // 文件名列联动：仅当当前值仍是按旧图号自动生成的名字时刷新（手改过的不动）
+                string oldAuto = FrameTemplate.ApplyTemplate(f, sc, seq);
+                f.Number = num;   // 重编后的图号参与文件名/书签/属性回写
+                string newAuto = FrameTemplate.ApplyTemplate(f, sc, seq);
+                r.Cells["num"].Value = num;
+                string curFn = ("" + r.Cells["fname"].Value).Trim();
+                if (curFn.Length == 0 || curFn == oldAuto) r.Cells["fname"].Value = newAuto;
                 // 回写块属性（图号标签）
-                WriteNumberAttribute(_frames[i], num);
+                if (WriteNumberAttribute(f, num) < 0) writeErr++;
             }
             _grid.EndEdit();
+            if (writeErr > 0)
+                MessageBox.Show(this, "图号已重编，但有 " + writeErr + " 个图框回写块属性失败（图层锁定或实体不可写）。");
             MarkDuplicates();
         }
 
-        void WriteNumberAttribute(FrameInfo f, string num)
+        // 返回：1=已写入 0=无命中标签 -1=异常（图层锁定/实体不可写）
+        int WriteNumberAttribute(FrameInfo f, string num)
         {
             try
             {
-                if (f.SourceId == ObjectId.Null) return;
+                if (f.SourceId == ObjectId.Null) return 0;
                 using (DocumentLock dl = _doc.LockDocument())
                 using (Transaction tr = _doc.Database.TransactionManager.StartTransaction())
                 {
+                    int wrote = 0;
                     BlockReference br = tr.GetObject(f.SourceId, OpenMode.ForWrite) as BlockReference;
                     if (br != null)
                     {
@@ -399,13 +417,15 @@ namespace BpPlot
                                 || FrameCollector.IsNumberTag(tag, u);
                             if (!isNum) continue;
                             ar.TextString = num;
+                            wrote = 1;
                             break;   // 只写第一个命中的图号标签
                         }
                     }
                     tr.Commit();
+                    return wrote;
                 }
             }
-            catch { }
+            catch { return -1; }
         }
 
         // ---------- config 导入导出（P5） ----------
@@ -434,15 +454,15 @@ namespace BpPlot
                 using (var od = new OpenFileDialog { Filter = "BPPlot 配置 (*.json)|*.json" })
                 {
                     if (od.ShowDialog(this) != DialogResult.OK) return;
-                    BPConfig c;
                     string text = File.ReadAllText(od.FileName);
                     Dictionary<string, object> map;
                     if (!BPConfig.JsonParseObject(text, out map)) { MessageBox.Show(this, "JSON 解析失败，已放弃导入"); return; }
-                    c = BPConfig.Load();
-                    // 直接覆盖：目标文件用导入内容，运行时重载
+                    // 覆盖前备份现有配置（手编内容可在 config.json.bak 找回）
+                    if (File.Exists(BPConfig.FilePath()))
+                        File.Copy(BPConfig.FilePath(), BPConfig.FilePath() + ".bak", true);
                     File.Copy(od.FileName, BPConfig.FilePath(), true);
                     BPConfig.Reload();
-                    MessageBox.Show(this, "已导入并生效（模板/标签/文件名规则）。\n图框列表按新标签将在下次收集时刷新。");
+                    MessageBox.Show(this, "已导入并生效（模板/标签/文件名规则）。\n原配置备份为 config.json.bak。\n图框列表按新标签将在下次收集时刷新。");
                 }
             }
             catch (System.Exception ex) { MessageBox.Show(this, "导入失败: " + ex.Message); }
