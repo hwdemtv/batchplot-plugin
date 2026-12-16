@@ -10,22 +10,28 @@ BPLOTAUTO / BPPREVIEW 等可直接执行，无需 NETLOAD。
 
 安装内容
 --------
-- 程序复制到 %APPDATA%\BPPlot\bin\
+- 程序复制到 %APPDATA%\BPPlot\bin\（含 PdfSharp.dll）
 - 写入 HKCU 按需加载注册表（仅当前用户，无需管理员），
-  覆盖本机已安装的全部 AutoCAD 版本（2021-2024）
+  覆盖本机已安装的 AutoCAD 2021-2024（R24.x）。
+  2025+ 需 net8 产物、2013-2020 需 2013 基线（本包未含，安装器会提示跳过）。
+- batch\ 目录含整目录批打工具（runall.bat 串行 / BpBatch.exe 并行），
+  无需安装，解压后即可对整个 DWG 目录挂机批打（详见 README）。
 
 卸载
 ----
 双击「卸载本机.cmd」，重启 AutoCAD 后生效。
-（config.json 配置文件会保留）
+（config.json 配置文件会保留；菜单为 AutoCAD 部分菜单，如需移除请按
+脚本末尾提示执行 CUIUNLOAD。）
 
 命令速查
 --------
 BPLOT       出图对话框（勾选确认）   BPLOTAUTO   全自动批量出图
 BP1         单张快打                 BPPREVIEW   单张打印预览
+BPCHECK     出图预检（顺序高亮）     BPCOLOR     真彩转索引色
 BPLOTMERGE  合并单 PDF 出图          BPL         布局批量出图
 BPSPLIT     按图框拆分 DWG           BPTEACH     图框学习
 BPREV       批量改版次/日期          BPSELFTEST  部署自检
 
 要求：AutoCAD 2021 / 2022 / 2023 / 2024（64 位）
 开源地址：https://github.com/hwdemtv/batchplot-plugin
+第三方组件：PdfSharp（MIT，见 THIRD-PARTY-NOTICES.md）

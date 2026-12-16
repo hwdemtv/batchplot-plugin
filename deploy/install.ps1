@@ -16,6 +16,12 @@ $root = 'HKCU:\Software\Autodesk\AutoCAD'
 $written = 0
 if (Test-Path $root) {
   foreach ($rel in Get-ChildItem $root) {                       # R24.0 / R24.1 / ...
+    # 本包是 .NET Framework 4.x 产物（对 2023 编译，覆盖 2021-2024 = R24.0-R24.3）。
+    # AutoCAD 2025+（R25+）是 .NET 8 宿主，加载 net48 DLL 会报错——不写键，留明确提示
+    if ($rel.PSChildName -notmatch '^R24\.') {
+      Write-Output ("  跳过 " + $rel.PSChildName + "（2025+ 需 net8 产物 / 2020 及更早需 2013 基线，本包未含）")
+      continue
+    }
     foreach ($prod in Get-ChildItem $rel.PSPath) {              # ACAD-xxxx:lang
       $appKey = $prod.PSPath + '\Applications\BPPlot'
       New-Item -Path $appKey -Force | Out-Null

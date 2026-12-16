@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ApplicationPackage SchemaVersion="1.0"
-                    AppVersion="0.7"
+                    AppVersion="0.8"
                     Name="BPPlot 批量打印"
                     Author="hwdemtv"
                     Description="AutoCAD 批量打印插件：图框自动识别、精确比例批量出图、合并书签、无头批打">
