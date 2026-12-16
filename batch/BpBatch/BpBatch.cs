@@ -105,11 +105,13 @@ namespace BpBatch
             if (jobs.Count == 0) { Console.WriteLine(dwgDir + " 内没有 DWG"); return 1; }
             jobs.Sort(delegate(Job a, Job b) { return string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase); });
 
-            // 已完成跳过（试跑→续跑 的衔接点）；/force 全量重打
+            // 已完成跳过（试跑→续跑 的衔接点）；/force 全量重打。成品扩展名按输出格式判断
+            //（旧版写死 *.pdf，/format jpg 等格式下跳过逻辑失效）
             List<Job> todo = new List<Job>();
+            string prodExt = FormatExt();
             foreach (Job j in jobs)
             {
-                if (!force && Directory.Exists(j.OutSub) && Directory.GetFiles(j.OutSub, "*.pdf").Length > 0)
+                if (!force && Directory.Exists(j.OutSub) && Directory.GetFiles(j.OutSub, "*." + prodExt).Length > 0)
                 {
                     Console.WriteLine("[跳过] " + j.Name + "（已有成品，/force 重打）");
                 }
@@ -148,17 +150,34 @@ namespace BpBatch
             });
 
             // ---------- 收尾：临时目录归并到最终子目录 ----------
+            // 先把旧成品挪到旁路名，新结果移入成功后再删；移动失败回滚旧成品
+            //（旧版先删旧目录再 Move，目录被占用时新旧一起丢，且 _tmp 随后被整目录清掉）
+            bool anyMoveFail = false;
             foreach (Job j in todo)
             {
                 if (j.Reason != null) continue;
                 try
                 {
-                    if (Directory.Exists(j.OutSub)) Directory.Delete(j.OutSub, true);
-                    Directory.Move(j.Tmp, j.OutSub);
+                    if (Directory.Exists(j.OutSub))
+                    {
+                        string old = j.OutSub + ".old_" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                        Directory.Move(j.OutSub, old);
+                        try { Directory.Move(j.Tmp, j.OutSub); }
+                        catch { Directory.Move(old, j.OutSub); throw; }   // 回滚旧成品后抛出
+                        Directory.Delete(old, true);
+                    }
+                    else Directory.Move(j.Tmp, j.OutSub);
                 }
-                catch (Exception ex) { j.Reason = "输出归并失败: " + ex.Message; }
+                catch (Exception ex)
+                {
+                    j.Reason = "输出归并失败: " + ex.Message;
+                    anyMoveFail = true;   // 临时目录保留，人工可捞回
+                }
             }
-            try { Directory.Delete(TmpRoot, true); } catch { }
+            if (anyMoveFail)
+                Console.WriteLine("注意: 有 DWG 归并失败，其临时输出保留在 " + TmpRoot + " 供人工捞回");
+            else
+                try { Directory.Delete(TmpRoot, true); } catch { }
             try { Directory.Delete(StatusRoot, true); } catch { }
 
             // ---------- 全局合并（PdfSharp，两级书签；仅 PDF 格式） ----------
@@ -191,6 +210,21 @@ namespace BpBatch
             return bad > 0 ? 2 : 0;
         }
 
+        // /format 的值 → 成品扩展名（非法值按 pdf；与插件 FormatProfiles 的取值口径一致）
+        static string FormatExt()
+        {
+            switch (Format)
+            {
+                case "dwf": return "dwf";
+                case "jpg":
+                case "jpeg": return "jpg";
+                case "png": return "png";
+                case "plt": return "plt";
+                case "eps": return "eps";
+                default: return "pdf";
+            }
+        }
+
         static Job MakeJob(string dwg)
         {
             Job j = new Job();
@@ -207,14 +241,24 @@ namespace BpBatch
             string scr = Path.Combine(TmpRoot, j.Name + "_" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".scr");
             string u2 = j.Tmp.Replace('\\', '/');
             string dll = Plugin.Replace('\\', '/');
+            // 脚本必须按系统 ANSI 代码页写出（accoreconsole 按 ANSI 读 .scr）：
+            // UTF-8 会被读成乱码路径（2023 实测输出写进乱码目录不报错），ASCII 把中文变 ?。
+            // 尾部把改过的会话级系统变量恢复原值：accoreconsole 退出时会把 profile 变量持久化
+            // 到 HKCU 用户配置（GUI 共用），不恢复等于长期替用户改配置（secureload/filedia 实测持久化）
             File.WriteAllText(scr,
-                "(setvar \"secureload\" 0)\r\n" +
+                "(setq bp_fd (getvar \"filedia\") bp_sl (getvar \"secureload\"))\r\n" +
                 "(setvar \"filedia\" 0)\r\n" +
+                "(setvar \"secureload\" 0)\r\n" +
                 "(setvar \"users1\" \"" + Scale + "\")\r\n" +
                 "(setvar \"users5\" \"" + Format + "\")\r\n" +
                 "(setvar \"users2\" \"" + u2 + "\")\r\n" +
                 "(command \"_.netload\" \"" + dll + "\")\r\n" +
-                "_.quit _y\r\n", new UTF8Encoding(false));
+                "(setvar \"users1\" \"\")\r\n" +
+                "(setvar \"users5\" \"\")\r\n" +
+                "(setvar \"users2\" \"\")\r\n" +
+                "(setvar \"filedia\" bp_fd)\r\n" +
+                "(setvar \"secureload\" bp_sl)\r\n" +
+                "_.quit _y\r\n", Encoding.Default);
 
             string stf = Path.Combine(StatusRoot, j.Name + ".status");
             string log = Path.Combine(LogDir, j.Name + ".log");

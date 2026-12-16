@@ -69,15 +69,24 @@ foreach ($dwg in $dwgs) {
     $scr = Join-Path $tmpDir ('bpplot_' + $name + '.scr')
     $u2  = ($outSub -replace '\\', '/')
     $dll = ($Plugin  -replace '\\', '/')
+    # 脚本按系统 ANSI 代码页写出（accoreconsole 按 ANSI 读 .scr）：ASCII 会把中文路径写成 ?（实测报
+    # "路径中具有非法字符"），UTF-8 会被读成乱码目录。尾部恢复改过的系统变量（accoreconsole 退出时
+    # 会把 secureload/filedia 等 profile 变量持久化到 HKCU，GUI 共用，不恢复等于长期替用户改配置）
     @(
-        '(setvar "secureload" 0)'
+        '(setq bp_fd (getvar "filedia") bp_sl (getvar "secureload"))'
         '(setvar "filedia" 0)'
+        '(setvar "secureload" 0)'
         "(setvar `"users1`" `"$Scale`")"
         "(setvar `"users5`" `"$Format`")"
         "(setvar `"users2`" `"$u2`")"
         "(command `"_.netload`" `"$dll`")"
+        '(setvar "users1" "")'
+        '(setvar "users5" "")'
+        '(setvar "users2" "")'
+        '(setvar "filedia" bp_fd)'
+        '(setvar "secureload" bp_sl)'
         '_.quit _y'
-    ) | Set-Content -Path $scr -Encoding ASCII
+    ) | Set-Content -Path $scr -Encoding Default
 
     $stf = Join-Path $tmpDir ($name + '.status')
     Remove-Item $stf -ErrorAction SilentlyContinue
