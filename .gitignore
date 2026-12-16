@@ -25,3 +25,10 @@ test/BPPlot.dll
 test/acmgd.dll
 test/acdbmgd.dll
 test/p0_unit_result.txt
+
+# 构建中间产物（obj/ 是 dotnet 中间目录，含本机绝对路径；pdb 不分发）
+obj/
+*.pdb
+
+# 本地构建的临时探针 exe
+test/*.exe

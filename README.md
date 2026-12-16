@@ -23,9 +23,9 @@ with bookmarks, exports a sheet schedule CSV, and runs **headless via accorecons
 
 ---
 
-PDF 合并用 PdfSharp（MIT 协议，libs/ 内）。
+PDF 合并用 PdfSharp（MIT 协议，libs/ 内；许可文本见 THIRD-PARTY-NOTICES.md）。
 
-## v0.7 新增（当前开发版）
+## v0.7 新增
 
 1. **菜单栏「BP-批量打印」**：NETLOAD 即自动挂到菜单栏（与 M-批打印 并列），11 项全命令入口 +
    使用说明/关于；纯代码实现（AcCui 运行时生成部分菜单 CUI + COM 挂载），无 .cuix 附件。
@@ -51,9 +51,9 @@ PDF 合并用 PdfSharp（MIT 协议，libs/ 内）。
    图号/文件名重复整行红字。
 4. **出图预览列（P4）**：单击行看缩略图（PNG 试打，彩色布满，内存缓存；仅界面模式）。
 5. **格式矩阵（P2）**：PDF / DWF / JPG / PNG / PLT / EPS（USERS5 或对话框下拉）。
-   任意尺寸纸张（矢量裁切到真实图幅）仅 PDF/DWF 成立；光栅 JPG/PNG 按 96dpi 折算选纸、布满输出。
-   黑底 JPG 等设备自定义属性经 `Pc3Factory` 变体机制支持（预生成 pc3 放 `libs/pc3/`，首用自动安装；
-   v0.8 暂不带变体库）。
+   任意尺寸纸张（矢量裁切到真实图幅）仅 PDF 成立（DWF/光栅页=纸不裁切）；光栅 JPG/PNG 按 96dpi 折算选纸、布满输出。
+   黑底 JPG 等设备自定义属性已内置 `Pc3Factory` 变体机制（预生成 pc3 放 `libs/pc3/` 即可安装到用户
+   Plotters 目录；当前版本未自动接线选用，变体库就绪后接入）。
 6. **多 DWG 批打（P1）**：
    - `batch/runall.bat <DWG目录> [输出目录] [比例]`：串行批打，逐文件日志 + 失败清单.txt
    - `batch\BpBatch\BpBatch.exe <DWG目录> [/parallel 1-4] [/sample N] [/merge] [/format pdf|jpg|png]`：
@@ -67,7 +67,9 @@ PDF 合并用 PdfSharp（MIT 协议，libs/ 内）。
 **已知限制（如实）**：① DWF6 写出器在「加载即出图」脚本上下文可能不落盘（引擎直调路径已验证
 可落盘；headless 批打建议 PDF/JPG/PNG，界面模式正常）；非 PDF 格式已内置落盘校验，缺文件如实记 FAIL。
 ② PLT/EPS 设备非 AutoCAD 出厂自带，需 ADDAPLOTTER 向导自建。③ net8 产物（2025-2027）与
-2013 基线编译需在具备 ObjectARX SDK 的发版机执行（`build_net8.cmd`；本机无 SDK 未编译验证）。
+2013 基线已在具备 ObjectARX SDK 的机器编译（根目录 `BPPlot-net8.dll` / `BPPlot-2013.dll`）；
+net8 产物尚需 2025+ 机器冒烟。安装器只对 2021-2024（R24.x）写按需加载注册表——2025+ 需 net8
+产物（`bin/Release/` 为完整输出），2013-2020 需 2013 基线。
 
 ## 为什么写这个插件
 
@@ -158,7 +160,7 @@ BPTEACH 学习一次块名即可自动识别；动态块匿名 *U 名已正确�
 | 命令 | 用途 |
 |---|---|
 | `BPLOT` | 交互式批量：框选任意实体 → 比例 → 目录 |
-| `BPLOTAUTO` | 全自动（控制台加载触发：USERS2 非空即出图）|
+| `BPLOTAUTO` | 全自动批量出图（比例=USERS1/图框属性，目录=USERS2；accoreconsole 下另支持「加载即出图」）|
 | `BPLOTMERGE` | 批量出图并合成单 PDF |
 | `BP1` | 单张快打 |
 | `BPPREVIEW` | 单张打印预览（界面模式；回车=自动取最大图框）|
@@ -273,7 +275,8 @@ BPREV       批量改图框信息：版次自动+1 / 日期改今天（选择后
 手动 NETLOAD 部署要每次启动自动加载：`_APPLOAD` → 启动套件 → 添加 BPPlot.dll（方式 A 无此需要）。
 **注意**：USERS2 触发的"加载即出图"**仅在 accoreconsole 无头模式生效**（GUI 里 USERS2
 是通用变量，其他插件可能正在用，NETLOAD 误触发整图批打属于事故）；GUI 下请手动执行
-BPLOTAUTO / BPLOT，执行后 USERS2 自动清空。
+BPLOTAUTO / BPLOT（不会改动 USERS2；仅 accoreconsole「加载即出图」路径在触发后自动清空它）。
+GUI 下若 USERS2 被其他插件存了非路径文本，BPLOT/BPLOTAUTO/BP1 会忽略它并回退默认输出目录。
 
 ### 方式二：无头批处理（整目录批量，推荐用于出图）
 `run.bat 思路`：
@@ -283,13 +286,17 @@ set OUT=D:\出图
 "D:\Program Files\AutoCAD 2023\AutoCAD 2023\accoreconsole.exe" ^
   /i "%DWG%" /s "批打.scr"
 ```
-`批打.scr`（注意：脚本路径必须是绝对路径）：
+`批打.scr`（注意：脚本路径必须是绝对路径；**含中文路径时脚本文件必须存为 ANSI(GBK) 编码**——
+accoreconsole 按 ANSI 代码页读脚本，UTF-8 会被读成乱码目录、ASCII 会把中文变成 ?）：
 ```lisp
-(setvar "secureload" 0)
+(setq bp_fd (getvar "filedia") bp_sl (getvar "secureload"))
 (setvar "filedia" 0)
+(setvar "secureload" 0)
 (setvar "users1" "100")                      ; 比例 1:100
 (setvar "users2" "D:/出图")                   ; 输出目录（正斜杠）
 (command "_.netload" "C:/路径/BPPlot.dll")    ; 加载即出图（见下）
+(setvar "filedia" bp_fd)                     ; 恢复改过的系统变量（accoreconsole 退出时
+(setvar "secureload" bp_sl)                  ; 会持久化到 HKCU，GUI 共用，勿不还原）
 _.quit _y                                    ; accoreconsole: _y=放弃修改；勿在完整版 acad 里照抄
 ```
 
@@ -305,7 +312,7 @@ _.quit _y                                    ; accoreconsole: _y=放弃修改；
 
 - 设备 `DWG To PDF.pc3`，窗口打印，detached PlotSettings + `PlotInfo.OverrideSettings`（官方范式）
 - 选纸：能容纳的最小毫米纸张，等面积时优待 full_bleed（无边距精确出图），含横竖旋转判断
-- 精确比例 1:n（标准比例枚举 + StdScale 双精度）；图框超过最大纸张时退化为布满纸张并在日志提示
+- 精确比例 1:n（1:1~1:100 走标准比例枚举，1:150/250/500/1000 等非标走 `SetCustomPrintScale`）；图框超过最大纸张时退化为布满纸张并在日志提示
 - 文件名优先取图块属性（图号→图名→SHEET/标题），非法字符自动替换
 
 ## 踩坑记录（对本机 AutoCAD 2023 实测）

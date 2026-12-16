@@ -41,7 +41,14 @@ static class JsonUnit
             "{ \"a\": { \"c\": 1.5, \"d\": [1, 2] } }",
             "{ \"a\": [ { \"b\": \"v\", \"c\": [1, 2] } ] }",
             "{ \"a\": [\"x\", \"y\"], \"b\": { \"c\": 1.5, \"d\": [ { \"e\": \"v\", \"f\": [1, 2] } ] } }",
-            "{\n \"frameBlocks\": [\"TK-A1\"],\n \"templates\": [ { \"block\": \"TK-A1\", \"tags\": { \"number\": \"图号\", \"title\": [\"图名\", \"TITLE\"] },\n   \"sortPriority\": 2, \"inset\": { \"left\": 5.5, \"top\": 3 }, \"infoCentering\": 1 } ]\n}"
+            "{\n \"frameBlocks\": [\"TK-A1\"],\n \"templates\": [ { \"block\": \"TK-A1\", \"tags\": { \"number\": \"图号\", \"title\": [\"图名\", \"TITLE\"] },\n   \"sortPriority\": 2, \"inset\": { \"left\": 5.5, \"top\": 3 }, \"infoCentering\": 1 } ]\n}",
+            // v0.8b：字面量与尾逗号（手编 JSON 常见；旧版遇之整份解析失败静默回退默认）
+            "{ \"infoCentering\": true }",
+            "{ \"infoCentering\": false }",
+            "{ \"tags\": null }",
+            "{ \"numberTags\": [\"A\", \"B\",] }",
+            "{ \"a\": 1, }",
+            "{ \"minPolylineSide\": 0, \"fileTemplate\": \"{图号}\", \"templates\": null, }"
         };
         int bad = 0;
         foreach (string p in probes)
